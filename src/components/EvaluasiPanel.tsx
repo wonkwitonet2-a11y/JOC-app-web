@@ -300,6 +300,9 @@ export const EvaluasiPanel: React.FC<EvaluasiPanelProps> = ({ state, weeks, mode
               <div className={`mt-1 text-lg font-bold font-mono leading-none ${toneCls(p.pctToDate === null ? null : p.pctToDate >= 1)}`}>{formatPercent(p.pctToDate)}</div>
               <div className="mt-1 text-xs font-mono text-neutral-500">{formatNumber(p.acc)} / {formatNumber(p.targetToDate)} btl</div>
               <div className={`text-xs font-mono font-bold ${toneCls(p.gapToDate >= 0)}`}>{formatDiff(p.gapToDate)} btl</div>
+              {p.tyHarian > 0 && p.pctToDateTy !== null && (
+                <div className={`text-xs font-mono ${toneCls(p.pctToDateTy >= 1)}`}>vs tahun lalu {formatPercent(p.pctToDateTy)}</div>
+              )}
             </div>
             <div className={card}>
               <div className={cap}>Sisa kebutuhan</div>
@@ -308,6 +311,14 @@ export const EvaluasiPanel: React.FC<EvaluasiPanelProps> = ({ state, weeks, mode
                   <div className="mt-1 text-lg font-bold font-mono leading-none text-neutral-900 dark:text-neutral-100">{p.needPerDay === null ? '—' : formatNumber(Math.ceil(p.needPerDay))}<span className="text-xs font-sans font-normal text-neutral-500"> btl/hari</span></div>
                   <div className="mt-1 text-xs text-neutral-500">{p.workLeft} hari kerja lagi (tanpa Minggu)</div>
                   <div className="text-xs font-mono text-neutral-500">Laju kini {formatNumber(p.avgPerWorkDay)}/hari</div>
+                  {p.tyHarian > 0 && p.needPerDayTy !== null && (
+                    <div className="text-xs font-mono text-neutral-500">
+                      Th lalu: {p.needPerDayTy <= 0 ? 'sudah terlampaui' : `${formatNumber(Math.ceil(p.needPerDayTy))} btl/hari`}
+                    </div>
+                  )}
+                  {p.tyHarian > 0 && p.projectedPctTy !== null && (
+                    <div className={`text-xs font-mono ${toneCls(p.projectedPctTy >= 1)}`}>Proyeksi {formatPercent(p.projectedPctTy)} dari tahun lalu</div>
+                  )}
                 </>
               ) : (
                 <>

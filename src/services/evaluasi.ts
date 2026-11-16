@@ -1,5 +1,6 @@
 import { AppState, TkuItem, DailySalesRecord } from '../types';
-import { getPeriodInfo, getPembagiHari, SEED_PERIOD, getTargetBulanLalu, getTargetTahunLalu } from './storage';
+import { foldAbsen, isAbsenDaily } from './absenDaily';
+import { getPeriodInfo, getPembagiHari, SEED_PERIOD, getTargetBulanLalu, getTargetTahunLalu, getTargetHarianRaw, getTargetBulanLaluRaw, getTargetTahunLaluRaw, wholeSum } from './storage';
 
 export interface EvaluasiRow {
   tku: TkuItem;
@@ -55,6 +56,10 @@ export interface EvaluasiHighlights {
   lowestTg: { name: string; names: string[]; pct: number; rayon: number };
 }
 
+/** Acuan (target / bulan lalu / tahun lalu) dihitung tanpa angka di belakang koma: 3975,88 dihitung 3975.
+ *  Hanya acuan yang dipotong; rata-rata harian tetap memakai desimal. */
+const whole = (n: number): number => Math.floor((Number(n) || 0) + 1e-9);
+
 export function buildEvaluasiData(state: AppState): {
   allRows: EvaluasiRow[];
   r1Rows: EvaluasiRow[];
@@ -99,18 +104,18 @@ export function buildEvaluasiData(state: AppState): {
     const akmPjl = yo + om + os + yt;
     const rata2 = divider > 0 ? akmPjl / divider : 0;
 
-    // Perbandingan vs Target
-    const tgHarian = t.targetHarian || 0;
+    // Perbandingan vs Target: persen = rata-rata (desimal) / target (tanpa desimal); selisih = akumulasi - (target tanpa desimal x tanggal)
+    const tgHarian = whole(t.targetHarian || 0);
     const vsTgPct = tgHarian > 0 ? rata2 / tgHarian : 0;
     const diffTg = akmPjl - tgHarian * divider;
 
     // Perbandingan vs Bulan Lalu (LM)
-    const lmHarian = getTargetBulanLalu(state, idx);
+    const lmHarian = whole(getTargetBulanLalu(state, idx));
     const vsLmPct = lmHarian > 0 ? rata2 / lmHarian : 0;
     const diffLm = akmPjl - lmHarian * divider;
 
     // Perbandingan vs Tahun Lalu (LY)
-    const lyHarian = getTargetTahunLalu(state, idx);
+    const lyHarian = whole(getTargetTahunLalu(state, idx));
     const vsLyPct = lyHarian > 0 ? rata2 / lyHarian : 0;
     const diffLy = akmPjl - lyHarian * divider;
 
@@ -122,8 +127,11 @@ export function buildEvaluasiData(state: AppState): {
 
     // Operasional Harian Akumulatif
     let akmBb = 0;
-    let latestAbsen = t.absenYl ?? 0;
-    let latestFrek = t.frekuensiAbsen ?? 0;
+    // Bulan non-seed mulai dari 0 (angka akumulatif); t.absenYl berisi angka terbaru seluruh bulan,
+    // jangan dipakai sebagai titik awal agar tanggal lebih awal tidak menampilkan angka masa depan.
+    const startFromBase = period.key === SEED_PERIOD;
+    let latestAbsen = startFromBase ? (t.absenYl ?? 0) : 0;
+    let latestFrek = startFromBase ? (t.frekuensiAbsen ?? 0) : 0;
     let lastRec: DailySalesRecord | null = null;
 
     for (let d = 1; d <= day; d++) {
@@ -131,8 +139,8 @@ export function buildEvaluasiData(state: AppState): {
       const rec = state.pjd[dStr]?.[idx] || (d === day ? state.todayInputs[idx] : null);
       if (rec) {
         akmBb += rec.bb || 0;
-        if (rec.absen !== undefined) latestAbsen = Number(rec.absen) || 0;
-        if (rec.frek !== undefined) latestFrek = Number(rec.frek) || 0;
+        latestAbsen = foldAbsen(latestAbsen, rec.absen, isAbsenDaily(period.key));
+        latestFrek = foldAbsen(latestFrek, rec.frek, isAbsenDaily(period.key));
         lastRec = rec;
       }
     }
@@ -206,15 +214,16 @@ export function buildEvaluasiData(state: AppState): {
     const akmPjl = yo + om + os + yt;
     const rata2 = divider > 0 ? akmPjl / divider : 0;
 
-    const tgHarian = rows.reduce((s, r) => s + r.tku.targetHarian, 0);
+    // Rayon / Cabang: jumlahkan semua desimal dulu, baru ambil angka depan koma (sama seperti cara per TKU)
+    const tgHarian = wholeSum(rows.map(r => getTargetHarianRaw(r.tku)));
     const vsTgPct = tgHarian > 0 ? rata2 / tgHarian : 0;
     const diffTg = akmPjl - tgHarian * divider;
 
-    const lmHarian = rows.reduce((s, r) => s + (getTargetBulanLalu(state, r.rawIdx)), 0);
+    const lmHarian = wholeSum(rows.map(r => getTargetBulanLaluRaw(state, r.rawIdx)));
     const vsLmPct = lmHarian > 0 ? rata2 / lmHarian : 0;
     const diffLm = akmPjl - lmHarian * divider;
 
-    const lyHarian = rows.reduce((s, r) => s + (getTargetTahunLalu(state, r.rawIdx)), 0);
+    const lyHarian = wholeSum(rows.map(r => getTargetTahunLaluRaw(state, r.rawIdx)));
     const vsLyPct = lyHarian > 0 ? rata2 / lyHarian : 0;
     const diffLy = akmPjl - lyHarian * divider;
 

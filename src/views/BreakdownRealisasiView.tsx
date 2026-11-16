@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Calendar, ChevronDown, ChevronRight, Download, Layers } from 'lucide-react';
 import { AppState, VariantCode, DailySalesRecord } from '../types';
+import { foldAbsen, isAbsenDaily } from '../services/absenDaily';
 import { weekCompareRange, compareWeek, dateKeyOf } from '../services/weekCompare';
 import {
   formatNumber,
@@ -15,6 +16,11 @@ import {
   getWeeksOfMonth,
   truncFixed,
   getTargetBulanLalu,
+  getTargetHarian,
+  getTargetHarianRaw,
+  getTargetBulanLaluRaw,
+  getTargetTahunLaluRaw,
+  wholeSum,
   getTargetTahunLalu,
 } from '../services/storage';
 
@@ -231,9 +237,9 @@ export const BreakdownRealisasiView: React.FC<BreakdownRealisasiViewProps> = ({
     const avg = acc.map(x => x / n);
     const avgTotal = accTotal / n;
     const cmp = {
-      tg: idxs.reduce((a, i) => a + (state.tkus[i]?.targetHarian || 0), 0),
-      bl: idxs.reduce((a, i) => a + (getTargetBulanLalu(state, i)), 0),
-      ty: idxs.reduce((a, i) => a + (getTargetTahunLalu(state, i)), 0)
+      tg: wholeSum(idxs.map(i => getTargetHarianRaw(state.tkus[i]))),
+      bl: wholeSum(idxs.map(i => getTargetBulanLaluRaw(state, i))),
+      ty: wholeSum(idxs.map(i => getTargetTahunLaluRaw(state, i)))
     };
     const pct = (c: number) => (c > 0 ? avgTotal / c : null);
     return {
@@ -261,15 +267,17 @@ export const BreakdownRealisasiView: React.FC<BreakdownRealisasiViewProps> = ({
     state.tkus.forEach((t, idx) => {
       const o: Ops = { bb: 0, pdm: 0, absen: 0, frek: 0, jwp: 0, yl: t.jumlahYl || 0, area: t.jumlahArea || 0, l250: t.l250 ?? 0, l300: t.l300 ?? 0 };
       let last: DailySalesRecord | null = null;
-      let latestAbsen = t.absenYl ?? 0;
-      let latestFrek = t.frekuensiAbsen ?? 0;
+      const periodKey = `${year}-${String(month).padStart(2, '0')}`;
+      const absenDaily = isAbsenDaily(periodKey);
+      let latestAbsen = absenDaily ? 0 : (t.absenYl ?? 0);
+      let latestFrek = absenDaily ? 0 : (t.frekuensiAbsen ?? 0);
       for (let d = 1; d <= Math.min(updateDay, daysInMonth); d++) {
         const rec = getRecordFor(isoDate(d), idx);
         if (!rec) continue;
         o.bb += rec.bb || 0;
         o.pdm += rec.pdm || (rec.pdmV ? rec.pdmV.reduce((a, b) => a + b, 0) : 0);
-        if (rec.absen !== undefined) latestAbsen = Number(rec.absen) || 0;
-        if (rec.frek !== undefined) latestFrek = Number(rec.frek) || 0;
+        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         last = rec;
       }
       o.yl = t.jumlahYl || 10;
@@ -567,7 +575,7 @@ export const BreakdownRealisasiView: React.FC<BreakdownRealisasiViewProps> = ({
       from, to, rem, belumAda, sudahLewat,
       sets: belumAda ? [] : [
         ...(viewMode === 'mingguan' && !isReal ? [makeWeek()] : []),
-        make('vs Target', i => state.tkus[i]?.targetHarian || 0),
+        make('vs Target', i => getTargetHarian(state.tkus[i])),
         make('vs Th Lalu', i => getTargetTahunLalu(state, i))
       ]
     };

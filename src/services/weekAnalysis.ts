@@ -10,7 +10,7 @@ export const TH = {
   stabilPct: 0.03, // selisih di bawah 3% dianggap stabil
   bbPoin: 0.01, // %BB naik/turun >= 1 poin persen dianggap berpengaruh
   sylPct: 0.05, // s/YL berubah >= 5% dianggap berpengaruh
-  l250Min: 1, // rata-rata YL < 250 per hari berubah >= 1 orang
+  l250Min: 1, // YL < 250 pada tanggal update vs hari yang sama minggu lalu berubah >= 1 orang
   absenMin: 1, // absen bertambah >= 1 dalam 7 hari
   varianShare: 0.5 // satu varian menyumbang >= 50% dari total penurunan / kenaikan
 };
@@ -85,11 +85,11 @@ export function analyzeUnit(u: EvalUnit): WeekAnalysis {
   // 3. YL produktivitas rendah (< 250)
   if (w.l250Cur !== null && w.l250Prev !== null) {
     const d = w.l250Cur - w.l250Prev;
-    const f = (x: number) => x.toFixed(1).replace('.', ',');
+    const f = (x: number) => String(Math.round(x));
     if (down && d >= TH.l250Min) {
-      causes.push({ key: 'l250', tone: 'bad', text: `YL < 250 naik dari ${f(w.l250Prev)} ke ${f(w.l250Cur)} orang/hari` });
+      causes.push({ key: 'l250', tone: 'bad', text: `YL < 250 naik dari ${f(w.l250Prev)} ke ${f(w.l250Cur)} orang (hari ini vs hari yang sama minggu lalu)` });
     } else if (!down && d <= -TH.l250Min) {
-      causes.push({ key: 'l250', tone: 'good', text: `YL < 250 turun dari ${f(w.l250Prev)} ke ${f(w.l250Cur)} orang/hari` });
+      causes.push({ key: 'l250', tone: 'good', text: `YL < 250 turun dari ${f(w.l250Prev)} ke ${f(w.l250Cur)} orang (hari ini vs hari yang sama minggu lalu)` });
     }
   }
 

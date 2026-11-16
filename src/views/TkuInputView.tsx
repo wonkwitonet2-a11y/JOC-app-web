@@ -29,6 +29,7 @@ import {
   ChevronDown,
   X
 } from 'lucide-react';
+import { foldAbsen, isAbsenDaily } from '../services/absenDaily';
 import { AppState, VARIANTS, VariantCode, DailySalesRecord } from '../types';
 import { TrendChart } from '../components/TrendChart';
 import { EvaluasiPanel } from '../components/EvaluasiPanel';
@@ -49,6 +50,7 @@ import {
   periodLabelOf,
   SEED_PERIOD,
   getTargetBulanLalu,
+  getTargetHarian,
   getTargetTahunLalu,
 } from '../services/storage';
 import { useConfirm } from '../components/ConfirmDialog';
@@ -189,6 +191,32 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
   }, [activeSubMenu, inputDate, tkuIdx]);
   // Catatan: inputDate tidak di-reset saat ganti sub-menu agar operator yang sedang mengisi backdate tidak kehilangan konteks tanggalnya.
   const isBackdate = inputDate !== state.activeDate;
+
+  // Absen & frek bersifat akumulatif (pembaruan). Angka awal isian = posisi hari sebelumnya, bukan angka terbaru bulan ini.
+  function recForDay(dayNum: number): DailySalesRecord | null {
+    const dStr = `${period.key}-${String(dayNum).padStart(2, '0')}`;
+    return state.pjd[dStr]?.[tkuIdx] || (dStr === state.activeDate ? state.todayInputs[tkuIdx] : null) || null;
+  }
+  function carryOver(field: 'absen' | 'frek', dateStr: string): number {
+    if (isAbsenDaily(period.key)) return 0; // mode harian: isian awal 0, yang diisi hanya kejadian hari itu
+    const dayNum = Number(dateStr.slice(8, 10));
+    for (let d = dayNum - 1; d >= 1; d--) {
+      const x = recForDay(d)?.[field];
+      if (x !== undefined && x !== null) return Number(x) || 0;
+    }
+    if (period.key === SEED_PERIOD) {
+      return (field === 'absen' ? tku.absenYl : tku.frekuensiAbsen) ?? 0;
+    }
+    return 0;
+  }
+  function nextRecorded(field: 'absen' | 'frek', dateStr: string): number | null {
+    const dayNum = Number(dateStr.slice(8, 10));
+    for (let d = dayNum + 1; d <= DIM; d++) {
+      const x = recForDay(d)?.[field];
+      if (x !== undefined && x !== null) return Number(x) || 0;
+    }
+    return null;
+  }
   const inputDay = Number(inputDate.slice(8, 10)) || day;
   const minInputDate = `${period.key}-01`;
   const maxInputDate = state.activeDate;
@@ -496,8 +524,8 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
     if (!opsDirtyRef.current) {
       setL250(input?.l250 ?? draft?.l250 ?? tku.l250 ?? 0);
       setL300(input?.l300 ?? draft?.l300 ?? tku.l300 ?? 0);
-      setAbsen(input?.absen ?? draft?.absen ?? tku.absenYl ?? 0);
-      setFrek(input?.frek ?? draft?.frek ?? tku.frekuensiAbsen ?? 0);
+      setAbsen(input?.absen ?? draft?.absen ?? carryOver('absen', inputDate));
+      setFrek(input?.frek ?? draft?.frek ?? carryOver('frek', inputDate));
       // JWP diisi manual: tampilkan isian tanggal ini, atau nilai JWP TKU saat ini sebagai titik awal
       setJwpCustom(input?.jwpManual ?? tku.akmJwp ?? 0);
     }
@@ -539,7 +567,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
   const effectiveJwp = tku.akmJwp || 0; // JWP diisi manual oleh TKU (nilai tersimpan terbaru)
   const tkuAkmTotal = tku.penjualanAkm.reduce((a, b) => a + b, 0);
   const tkuDailyAvg = divider > 0 ? tkuAkmTotal / divider : 0;
-  const tkuTarget = tku.targetHarian;
+  const tkuTarget = getTargetHarian(tku);
   const diffVsTarget = tkuDailyAvg - tkuTarget;
   const syl = effectiveJwp > 0 ? tkuAkmTotal / effectiveJwp : null;
 
@@ -1298,20 +1326,21 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
   const akmOps = useMemo(() => {
     let bbSum = 0;
     const baseTku = state.tkus[tkuIdx];
-    let latestAbsenVal = baseTku?.absenYl ?? 0;
-    let latestFrekVal = baseTku?.frekuensiAbsen ?? 0;
+    const seedP = period.key === SEED_PERIOD;
+    let latestAbsenVal = seedP ? (baseTku?.absenYl ?? 0) : 0;
+    let latestFrekVal = seedP ? (baseTku?.frekuensiAbsen ?? 0) : 0;
     for (let d = 1; d <= day; d++) {
       const dStr = `${period.key}-${String(d).padStart(2, "0")}`;
       const pjdRec = state.pjd[dStr]?.[tkuIdx];
       if (pjdRec) {
         bbSum += pjdRec.bb || 0;
-        if (pjdRec.absen !== undefined) latestAbsenVal = Number(pjdRec.absen) || 0;
-        if (pjdRec.frek !== undefined) latestFrekVal = Number(pjdRec.frek) || 0;
+        latestAbsenVal = foldAbsen(latestAbsenVal, pjdRec.absen, isAbsenDaily(period.key));
+        latestFrekVal = foldAbsen(latestFrekVal, pjdRec.frek, isAbsenDaily(period.key));
       } else if (d === day && state.todayInputs[tkuIdx]) {
         const todayRec = state.todayInputs[tkuIdx];
         bbSum += todayRec.bb || 0;
-        if (todayRec.absen !== undefined) latestAbsenVal = Number(todayRec.absen) || 0;
-        if (todayRec.frek !== undefined) latestFrekVal = Number(todayRec.frek) || 0;
+        latestAbsenVal = foldAbsen(latestAbsenVal, todayRec.absen, isAbsenDaily(period.key));
+        latestFrekVal = foldAbsen(latestFrekVal, todayRec.frek, isAbsenDaily(period.key));
       } else {
         const ops = getDailyOpsForDay(d);
         bbSum += ops.bb;
@@ -1344,8 +1373,8 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
         if (!rec) continue;
         o.bb += rec.bb || 0;
         o.pdm += rec.pdm || (rec.pdmV ? rec.pdmV.reduce((a, b) => a + b, 0) : 0);
-        if (rec.absen !== undefined) { o.absen = Number(rec.absen) || 0; seenAbsen = true; }
-        if (rec.frek !== undefined) { o.frek = Number(rec.frek) || 0; seenFrek = true; }
+        if (rec.absen !== undefined) { o.absen = foldAbsen(o.absen, rec.absen, isAbsenDaily(period.key)); seenAbsen = true; }
+        if (rec.frek !== undefined) { o.frek = foldAbsen(o.frek, rec.frek, isAbsenDaily(period.key)); seenFrek = true; }
         last = rec;
       }
       if (last) {
@@ -1354,8 +1383,8 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
       }
       const baseBb = (isSeed && t.bbAkm) ? t.bbAkm.reduce((a, b) => a + (Number(b) || 0), 0) : 0;
       o.bb = Math.max(o.bb, baseBb);
-      if (!seenAbsen) o.absen = t.absenYl || 0;
-      if (!seenFrek) o.frek = t.frekuensiAbsen || 0;
+      if (!seenAbsen) o.absen = isSeed ? (t.absenYl || 0) : 0;
+      if (!seenFrek) o.frek = isSeed ? (t.frekuensiAbsen || 0) : 0;
       // JWP diisi manual oleh TKU (t.akmJwp)
       o.jwp = t.akmJwp || 0;
       if (!t.aktif) { o.bb = 0; o.pdm = 0; o.absen = 0; o.frek = 0; o.jwp = 0; o.yl = 0; o.area = 0; }
@@ -1461,7 +1490,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
 
 
   // Summary Metrics for TKU (Ringkasan / Dashboard TKU)
-  const targetHarian = tku.targetHarian;
+  const targetHarian = getTargetHarian(tku);
   const targetPct = targetHarian > 0 ? (tkuDailyAvg / targetHarian) : 0;
   const akmDiffVsTarget = tkuAkmTotal - targetHarian * divider;
 
@@ -1499,9 +1528,9 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
     const akm = tku.penjualanAkm[i] || 0;
     const avg = divider > 0 ? akm / divider : 0;
     const share = tkuAkmTotal > 0 ? (akm / tkuAkmTotal) * 100 : 0;
-    const vTg = state.targetPerVariant[v.code]?.[tkuIdx]?.tg || 0;
-    const vBl = state.targetPerVariant[v.code]?.[tkuIdx]?.bl || 0;
-    const vTy = state.targetPerVariant[v.code]?.[tkuIdx]?.ty || 0;
+    const vTg = Math.floor((state.targetPerVariant[v.code]?.[tkuIdx]?.tg || 0) + 1e-9);
+    const vBl = Math.floor((state.targetPerVariant[v.code]?.[tkuIdx]?.bl || 0) + 1e-9);
+    const vTy = Math.floor((state.targetPerVariant[v.code]?.[tkuIdx]?.ty || 0) + 1e-9);
     const pctTg = vTg > 0 ? (avg / vTg) : 0;
     const pctBl = vBl > 0 ? (avg / vBl) : 0;
     const pctTy = vTy > 0 ? (avg / vTy) : 0;
@@ -1606,6 +1635,23 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
       showToast('Tanggal di luar rentang bulan kerja / melewati tanggal update.', 'error');
       return;
     }
+    // Pengaman: absen & frek akumulatif tidak boleh turun dari hari sebelumnya, dan tidak boleh melebihi hari sesudahnya.
+    const guards: { key: 'absen' | 'frek'; label: string; val: number }[] = [
+      { key: 'absen', label: 'Absen', val: absen },
+      { key: 'frek', label: 'Freq Absen', val: frek }
+    ];
+    for (const g of (isAbsenDaily(period.key) ? [] : guards)) {
+      const before = carryOver(g.key, inputDate);
+      const after = nextRecorded(g.key, inputDate);
+      if (g.val < before) {
+        showToast(`${g.label} (${g.val}) lebih kecil dari angka sebelumnya (${before}). Isi total bulan sampai tanggal ini, bukan tambahan hari ini.`, 'error');
+        return;
+      }
+      if (after !== null && g.val > after) {
+        showToast(`${g.label} (${g.val}) lebih besar dari angka di tanggal sesudahnya (${after}). Periksa kembali angkanya.`, 'error');
+        return;
+      }
+    }
     const saved = state.pjd[inputDate]?.[tkuIdx] || (inputDate === state.activeDate ? state.todayInputs[tkuIdx] : undefined);
     const formHasSales = salesV.some(x => x > 0);
     const currentSold = salesV.reduce((a, b) => a + b, 0);
@@ -1667,11 +1713,11 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
   // Disimpan lewat tombol "Simpan Kondisi TKU" sendiri (terpisah dari tombol simpan penjualan)
   const renderOpsCard = () => {
     const opsFields = [
-    { key: 'jwp', label: 'JWP', value: jwpCustom, patch: (n: number) => ({ jwp: n }), tone: 'sky', title: 'JWP diisi manual: akumulasi hari kerja semua YL sampai tanggal ini' },
-    { key: 'absen', label: 'Absen', value: absen, patch: (n: number) => ({ absen: n }), tone: 'purple', title: 'Jumlah absen' },
-    { key: 'frek', label: 'Freq Absen', value: frek, patch: (n: number) => ({ frek: n }), tone: 'indigo', title: 'Frekuensi absen' },
-    { key: 'l250', label: 'YL < 250', value: l250, patch: (n: number) => ({ l250: n }), tone: 'red', title: 'Jumlah YL dengan penjualan < 250' },
-    { key: 'l300', label: 'YL < 300', value: l300, patch: (n: number) => ({ l300: n }), tone: 'amber', title: 'Jumlah YL dengan penjualan < 300' }
+    { key: 'jwp', label: 'JWP', hint: 's/d tgl ini', value: jwpCustom, patch: (n: number) => ({ jwp: n }), tone: 'sky', title: 'JWP diisi manual: akumulasi hari kerja semua YL sampai tanggal ini' },
+    { key: 'absen', label: 'Absen', hint: isAbsenDaily(period.key) ? 'hari ini' : 'total bulan', value: absen, patch: (n: number) => ({ absen: n }), tone: 'purple', title: isAbsenDaily(period.key) ? 'Jumlah YL absen pada tanggal ini saja. Kosongkan/0 jika tidak ada. Total bulan dihitung otomatis.' : 'Total absen bulan ini sampai tanggal ini (akumulasi).' },
+    { key: 'frek', label: 'Freq Absen', hint: isAbsenDaily(period.key) ? 'hari ini' : 'total bulan', value: frek, patch: (n: number) => ({ frek: n }), tone: 'indigo', title: isAbsenDaily(period.key) ? 'Frekuensi absen pada tanggal ini saja. Total bulan dihitung otomatis.' : 'Total frekuensi absen bulan ini sampai tanggal ini (akumulasi).' },
+    { key: 'l250', label: 'YL < 250', hint: 'hari ini', value: l250, patch: (n: number) => ({ l250: n }), tone: 'red', title: 'Jumlah YL dengan penjualan < 250' },
+    { key: 'l300', label: 'YL < 300', hint: 'hari ini', value: l300, patch: (n: number) => ({ l300: n }), tone: 'amber', title: 'Jumlah YL dengan penjualan < 300' }
   ];
     const opsTones: Record<string, { box: string; label: string; input: string }> = {
     sky: { box: 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900/50', label: 'text-sky-700 dark:text-sky-400', input: 'text-sky-700 dark:text-sky-300 border-sky-300 dark:border-sky-700 focus:ring-sky-500' },
@@ -1710,17 +1756,21 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
         </div>
 
         <div className="grid grid-cols-2 @2xl:grid-cols-5 gap-3">
-          {opsFields.map(f => {
+          {opsFields.map((f, fi) => {
             const t = opsTones[f.tone];
             return (
-              <div key={f.key} title={f.title} className={`p-3 rounded-2xl border min-w-0 ${t.box}`}>
-                <label className={`block text-xs font-bold leading-tight mb-1.5 ${t.label}`}>{f.label}</label>
-                <OpsNumberField
-                  value={f.value}
-                  min={0}
-                  onCommit={(n) => editOps(f.patch(n))}
-                  className={`w-full px-2 py-2 rounded-xl border font-mono font-bold text-center text-base bg-white dark:bg-neutral-900 ${t.input}`}
-                />
+              <div key={f.key} title={f.title} className={`p-3 rounded-2xl border min-w-0 flex flex-col ${fi === opsFields.length - 1 ? 'col-span-2 @2xl:col-span-1' : ''} ${t.box}`}>
+                {/* Label satu baris + keterangan satu baris di semua kartu, supaya kotak isian sejajar */}
+                <label className={`block text-xs font-bold leading-tight truncate ${t.label}`}>{f.label}</label>
+                <span className={`block text-[11px] leading-tight mb-1.5 opacity-70 truncate ${t.label}`}>{f.hint}</span>
+                <div className="mt-auto">
+                  <OpsNumberField
+                    value={f.value}
+                    min={0}
+                    onCommit={(n) => editOps(f.patch(n))}
+                    className={`w-full px-2 py-2 rounded-xl border font-mono font-bold text-center text-base bg-white dark:bg-neutral-900 ${t.input}`}
+                  />
+                </div>
               </div>
             );
           })}
@@ -2562,10 +2612,6 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                   Penjualan
                 </h2>
               </div>
-
-              <div className="px-3.5 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-mono font-bold text-neutral-800 dark:text-neutral-200 self-start sm:self-auto">
-                Total Terjual: <span className="text-brand-600 dark:text-brand-400">{formatNumber(totalSoldToday)}</span> btl
-              </div>
             </div>
 
             <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-3">
@@ -2597,6 +2643,14 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                 </div>
               ))}
             </div>
+
+            {/* Total penjualan hari ini (di bawah kartu agar terlihat jelas saat input) */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-900/60">
+              <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-200">Total Terjual Hari Ini</span>
+              <span className="text-xl font-mono font-black text-brand-600 dark:text-brand-400">
+                {formatNumber(totalSoldToday)} <span className="text-xs font-normal font-sans text-neutral-500">btl</span>
+              </span>
+            </div>
           </div>
 
           {/* Section 2: Bottle Return (BB / Return) per Variant */}
@@ -2609,9 +2663,6 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                 </h2>
               </div>
 
-              <div className="px-3.5 py-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-xs font-mono font-bold text-neutral-800 dark:text-neutral-200 self-start sm:self-auto">
-                Total BB: <span className="text-amber-600 dark:text-amber-400">{formatNumber(totalBbToday)}</span> btl &bull; Rasio: <span className={getBbStatusClass(bbPct)}>{formatPercent(bbPct)}</span>
-              </div>
             </div>
 
             <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-3">
@@ -2640,6 +2691,15 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                 </div>
               ))}
             </div>
+
+            {/* Total BB hari ini (di bawah kartu) */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60">
+              <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-200">Total BB Hari Ini</span>
+              <span className="text-xl font-mono font-black text-amber-600 dark:text-amber-400">
+                {formatNumber(totalBbToday)} <span className="text-xs font-normal font-sans text-neutral-500">btl</span>
+                <span className="ml-3 text-xs font-bold font-mono text-neutral-500">Rasio: <span className={getBbStatusClass(bbPct)}>{formatPercent(bbPct)}</span></span>
+              </span>
+            </div>
           </div>
 
           {/* Section 3: PDM per Varian & Total */}
@@ -2652,15 +2712,6 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                 </h2>
               </div>
 
-              {/* Total PDM Highlight Badge */}
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 text-indigo-900 dark:text-indigo-200 self-start sm:self-auto shadow-2xs">
-                <PackageCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span className="text-xs font-semibold">Total PDM Hari Ini:</span>
-                <span className="text-base font-mono font-black text-indigo-600 dark:text-indigo-400">
-                  {formatNumber(totalPdmToday)}
-                </span>
-                <span className="text-xs font-normal text-indigo-700/80 dark:text-indigo-300">btl</span>
-              </div>
             </div>
 
             <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-3">
@@ -2702,10 +2753,18 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                     <strong style={{ color: v.color }}>{v.code}:</strong> {formatNumber(pdmV[i])} btl
                   </span>
                 ))}
-                <span className="font-semibold text-neutral-900 dark:text-neutral-100 border-l border-neutral-300 dark:border-neutral-700 pl-3">
-                  Σ Total: {formatNumber(totalPdmToday)} btl
-                </span>
               </div>
+            </div>
+
+            {/* Total PDM hari ini (di bawah kartu) */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80">
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+                <PackageCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                Total PDM Hari Ini
+              </span>
+              <span className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400">
+                {formatNumber(totalPdmToday)} <span className="text-xs font-normal font-sans text-indigo-700/80 dark:text-indigo-300">btl</span>
+              </span>
             </div>
           </div>
 

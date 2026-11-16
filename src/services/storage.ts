@@ -10,6 +10,7 @@ import {
   INITIAL_DAILY_HISTORY
 } from '../data/initialData';
 import { DEFAULT_SUPABASE_CONFIG } from '../config/defaultSupabase';
+import { foldAbsen, isAbsenDaily } from './absenDaily';
 import { SYNC_KEYS, Syncable, deepEq, mergeSyncable, pickSyncable } from './syncMerge';
 
 export const STORAGE_KEY = 'yakult_sales_system_v11';
@@ -728,12 +729,25 @@ export async function testSupabaseConnection(u: string, k: string): Promise<{ su
 // larik targetBulanLalu / targetTahunLalu (larik itu hanya cadangan untuk data lama yang belum punya angka per varian).
 // Rumusnya sama persis dengan yang dipakai tabel di menu Target: jumlah 4 varian, kalau kosong baru pakai larik.
 type TargetSource = Pick<AppState, 'targetPerVariant' | 'targetBulanLalu' | 'targetTahunLalu'>;
+// Pembanding LM/LY: jumlahkan 4 varian dulu (desimal ikut dijumlah), baru ambil angka depan koma per TKU. Menu Target tetap menyimpan desimal.
+const wholeTarget = (n: unknown): number => Math.floor((Number(n) || 0) + 1e-9);
 const sumVariantTarget = (s: TargetSource, idx: number, field: 'bl' | 'ty'): number =>
-  Math.round((['YO', 'OM', 'OS', 'YT'] as const).reduce((a, v) => a + (Number(s.targetPerVariant?.[v]?.[idx]?.[field]) || 0), 0) * 100) / 100;
+  wholeTarget((['YO', 'OM', 'OS', 'YT'] as const).reduce((a, v) => a + (Number(s.targetPerVariant?.[v]?.[idx]?.[field]) || 0), 0));
+// Target Harian per TKU untuk perhitungan (vs Target & selisih): hanya angka depan koma.
+export const getTargetHarian = (t: { targetHarian?: number } | undefined): number => wholeTarget(t?.targetHarian);
+// Versi mentah (desimal ikut) untuk total Rayon/Cabang: jumlahkan semua desimal dulu, baru ambil angka depan koma (wholeSum).
+const rawVariantSum = (s: TargetSource, idx: number, field: 'bl' | 'ty'): number =>
+  (['YO', 'OM', 'OS', 'YT'] as const).reduce((a, v) => a + (Number(s.targetPerVariant?.[v]?.[idx]?.[field]) || 0), 0);
+export const getTargetHarianRaw = (t: { targetHarian?: number } | undefined): number => Number(t?.targetHarian) || 0;
+export const getTargetBulanLaluRaw = (s: TargetSource, idx: number): number =>
+  rawVariantSum(s, idx, 'bl') || Number(s.targetBulanLalu?.[idx]) || 0;
+export const getTargetTahunLaluRaw = (s: TargetSource, idx: number): number =>
+  rawVariantSum(s, idx, 'ty') || Number(s.targetTahunLalu?.[idx]) || 0;
+export const wholeSum = (nums: number[]): number => wholeTarget(Math.round(nums.reduce((a, b) => a + b, 0) * 100) / 100);
 export const getTargetBulanLalu = (s: TargetSource, idx: number): number =>
-  sumVariantTarget(s, idx, 'bl') || s.targetBulanLalu?.[idx] || 0;
+  sumVariantTarget(s, idx, 'bl') || wholeTarget(s.targetBulanLalu?.[idx]);
 export const getTargetTahunLalu = (s: TargetSource, idx: number): number =>
-  sumVariantTarget(s, idx, 'ty') || s.targetTahunLalu?.[idx] || 0;
+  sumVariantTarget(s, idx, 'ty') || wholeTarget(s.targetTahunLalu?.[idx]);
 
 export const formatNumber = (n: number | null | undefined): string => {
   if (n === null || n === undefined || isNaN(n)) return '—';
@@ -1622,7 +1636,7 @@ export function buildArchiveFromState(state: AppState): ArchiveRecord {
     const idx = state.tkus.indexOf(t);
     const sold = t.penjualanAkm.reduce((a, b) => a + b, 0);
     const akmBb = (t.bbAkm || [0, 0, 0, 0]).reduce((a, b) => a + (Number(b) || 0), 0);
-    const targetHarian = t.targetHarian || 0;
+    const targetHarian = getTargetHarian(t);
     const bulanLalu = getTargetBulanLalu(state, idx);
     const tahunLalu = getTargetTahunLalu(state, idx);
     const rataHarian = divider > 0 ? trunc2(sold / divider) : 0;
@@ -2183,6 +2197,7 @@ export function synchronizeAppState(state: AppState): AppState {
     const masterYl = t.jumlahYl || 10;
     const masterArea = t.jumlahArea || 10;
 
+    const absenDaily = isAbsenDaily(period.key);
     let latestAbsen = isSeed ? (t.absenYl ?? 0) : 0;
     let latestFrek = isSeed ? (t.frekuensiAbsen ?? 0) : 0;
     const sumB: [number, number, number, number] = [0, 0, 0, 0];
@@ -2206,8 +2221,8 @@ export function synchronizeAppState(state: AppState): AppState {
           for (let k = 0; k < 4; k++) sumB[k] += Number(rec.b[k]) || 0;
         }
         akmBb += Number(rec.bb) || 0;
-        if (rec.absen !== undefined) latestAbsen = Number(rec.absen) || 0;
-        if (rec.frek !== undefined) latestFrek = Number(rec.frek) || 0;
+        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         if (rec.yl !== undefined && rec.yl > 0) latestYl = rec.yl;
         if (rec.l250 !== undefined) latestL250 = Number(rec.l250) || 0;
         if (rec.l300 !== undefined) latestL300 = Number(rec.l300) || 0;
@@ -2217,8 +2232,11 @@ export function synchronizeAppState(state: AppState): AppState {
     // Periksa juga todayInputs (input aktif hari ini yang baru diketik/diisi chip)
     const todayRec = state.todayInputs?.[idx];
     if (todayRec) {
-      if (todayRec.absen !== undefined) latestAbsen = Number(todayRec.absen) || 0;
-      if (todayRec.frek !== undefined) latestFrek = Number(todayRec.frek) || 0;
+      // Mode harian: jangan hitung dua kali kalau tanggal aktif sudah tersimpan di pjd.
+      if (!absenDaily || !pjd[state.activeDate]?.[idx]) {
+        latestAbsen = foldAbsen(latestAbsen, todayRec.absen, absenDaily);
+        latestFrek = foldAbsen(latestFrek, todayRec.frek, absenDaily);
+      }
       if (todayRec.l250 !== undefined) latestL250 = Number(todayRec.l250) || 0;
       if (todayRec.l300 !== undefined) latestL300 = Number(todayRec.l300) || 0;
       if (todayRec.yl !== undefined && todayRec.yl > 0) latestYl = todayRec.yl;

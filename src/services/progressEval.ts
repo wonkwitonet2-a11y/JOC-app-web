@@ -1,5 +1,6 @@
 import { AppState, DailySalesRecord } from '../types';
-import { getPeriodInfo, getPembagiHari, getJwpAsOf, getTargetBulanLalu, getTargetTahunLalu } from './storage';
+import { foldAbsen, isAbsenDaily } from './absenDaily';
+import { getPeriodInfo, getPembagiHari, SEED_PERIOD, getJwpAsOf, getTargetBulanLalu, getTargetTahunLalu, getTargetHarianRaw, getTargetBulanLaluRaw, getTargetTahunLaluRaw, wholeSum } from './storage';
 
 /**
  * Evaluasi bersama untuk menu Breakdown, Realisasi (admin) dan ringkasan akun TKU.
@@ -31,6 +32,12 @@ export interface ProgressSummary {
   avgPerWorkDay: number; // laju rata-rata per hari jual
   projectedTotal: number;
   projectedPct: number | null; // proyeksi akhir bulan / target bulan
+  tyHarian: number; // acuan tahun lalu per hari (tanpa desimal)
+  pctToDateTy: number | null; // acc / (tyHarian x tanggal update)
+  projectedPctTy: number | null; // proyeksi akhir bulan / (tyHarian x jumlah hari bulan)
+  pctMonthTy: number | null; // acc / (tyHarian x jumlah hari bulan), dipakai saat tidak ada sisa hari
+  sisaTy: number; // sisa botol agar sama dengan tahun lalu (tyHarian x jumlah hari bulan)
+  needPerDayTy: number | null; // butuh botol per hari kerja sisa untuk menyamai tahun lalu
   status: ProgressStatus;
 }
 
@@ -59,8 +66,10 @@ export interface WeekCompare {
   sylPrev: number | null;
   vCur: number[]; // penjualan per varian [YO,OM,OS,YT] pada hari yang dibandingkan (minggu ini)
   vPrev: number[]; // idem, minggu lalu
-  l250Cur: number | null; // rata-rata YL < 250 per hari yang dibandingkan (null = belum tercatat)
-  l250Prev: number | null;
+  l250Cur: number | null; // YL < 250 pada tanggal update (data terakhir yang tercatat; hari kosong memakai isian terakhir)
+  l250Prev: number | null; // YL < 250 pada hari yang sama minggu lalu (tanggal update - 7), aturan yang sama
+  /** Per hari Sen–Sab minggu berjalan: minggu ini vs hari yang sama minggu lalu (null = belum ada data / belum tiba) */
+  l250Daily: { day: number; dow: number; cur: number | null; prev: number | null }[];
   /** Rencana breakdown (btl) pada hari-hari minggu berjalan yang punya rencana & sudah ada hari jual; 0 = tidak ada pembanding */
   planCur: number;
   /** Realisasi (btl) pada hari-hari yang sama dengan planCur */
@@ -76,6 +85,9 @@ export interface EvalUnit {
   idx: number; // -1 untuk baris gabungan (rayon / cabang)
   acc: number;
   tgHarian: number;
+  tgRaw?: number; // target mentah (desimal), dipakai untuk total Rayon/Cabang
+  blRaw?: number;
+  tyRaw?: number;
   /** rata-rata penjualan per hari bulan lalu & bulan yang sama tahun lalu (sama dengan yang dipakai menu Target) */
   blHarian: number;
   tyHarian: number;
@@ -117,6 +129,14 @@ export interface ProgressEval {
 
 const VCODES = ['YO', 'OM', 'OS', 'YT'] as const;
 
+/** Acuan (target / bulan lalu / tahun lalu) dihitung tanpa angka di belakang koma: 3975,88 dihitung 3975. */
+const whole = (n: number): number => Math.floor((Number(n) || 0) + 1e-9);
+
+/** Jumlahkan yang sudah tercatat; null hanya bila semuanya belum tercatat (satu TKU kosong tidak mematikan total). */
+const sumKnown = (vals: (number | null)[]): number | null => {
+  const k = vals.filter(v => v !== null) as number[];
+  return k.length > 0 ? k.reduce((a, b) => a + b, 0) : null;
+};
 const sumNullable = (vals: (number | null)[]): number | null =>
   vals.every(v => v !== null) ? (vals as number[]).reduce((a, b) => a + b, 0) : null;
 
@@ -148,12 +168,14 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
   let workLeft = 0;
   for (let d = updateDay + 1; d <= dim; d++) if (dow(d) !== 0) workLeft++;
 
-  const makeProgress = (acc: number, tgHarian: number): ProgressSummary => {
+  const makeProgress = (acc: number, tgHarian: number, tyHarian = 0): ProgressSummary => {
     const targetToDate = tgHarian * updateDay;
     const targetMonth = tgHarian * dim;
     const avgPerWorkDay = workDone > 0 ? acc / workDone : 0;
     const projectedTotal = acc + avgPerWorkDay * workLeft;
     const projectedPct = targetMonth > 0 ? projectedTotal / targetMonth : null;
+    const tyToDate = tyHarian * updateDay;
+    const tyMonth = tyHarian * dim;
     const sisaTarget = Math.max(0, targetMonth - acc);
     let status: ProgressStatus = 'nodata';
     if (targetMonth > 0) {
@@ -178,6 +200,12 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
       avgPerWorkDay,
       projectedTotal,
       projectedPct,
+      tyHarian,
+      pctToDateTy: tyToDate > 0 ? acc / tyToDate : null,
+      projectedPctTy: tyMonth > 0 ? projectedTotal / tyMonth : null,
+      pctMonthTy: tyMonth > 0 ? acc / tyMonth : null,
+      sisaTy: Math.max(0, tyMonth - acc),
+      needPerDayTy: workLeft > 0 && tyMonth > 0 ? Math.max(0, tyMonth - acc) / workLeft : null,
       status
     };
   };
@@ -197,9 +225,19 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
     for (let d = 1; d <= Math.min(upto, dim); d++) {
       const r = recOf(idx, d);
       const x = r ? r[field] : undefined;
-      if (x !== undefined && x !== null) v = Number(x) || 0;
+      if (x !== undefined && x !== null) v = foldAbsen(v ?? 0, x, isAbsenDaily(period.key));
     }
     return v;
+  };
+
+  // Absen/frek adalah angka akumulatif (pembaruan). Tambahan minggu ini = posisi sekarang dikurangi posisi
+  // tepat sebelum minggu ini mulai, jadi jendelanya sama dengan hari-hari yang dibandingkan di penjualan.
+  // Belum ada catatan sebelum titik itu = 0 (bulan baru mulai dari 0); khusus periode seed angka dasarnya
+  // tidak diketahui sehingga tetap null.
+  const isSeedPeriod = period.key === SEED_PERIOD;
+  const prevAt = (idx: number, field: 'absen' | 'frek'): number | null => {
+    const v = snap(idx, cw.start - 1, field);
+    return v !== null ? v : (isSeedPeriod ? null : 0);
   };
 
   const weekCols: WeekCol[] = safeWeeks.map((w, i) => {
@@ -233,7 +271,7 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
     }
     const tot = state.breakdown?.[i]?.[d - 1];
     if (tot !== undefined) return tot;
-    return state.tkus[i]?.targetHarian || 0;
+    return whole(state.tkus[i]?.targetHarian || 0);
   };
   // Hari yang dibandingkan dengan breakdown: minggu berjalan, s/d tanggal update, hanya hari jual cabang
   const planDaysList: number[] = [];
@@ -242,7 +280,7 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
   const units: EvalUnit[] = activeIdx.map(i => {
     const t = state.tkus[i];
     const accNow = (t.penjualanAkm || []).reduce((a, b) => a + (b || 0), 0);
-    const tg = t.targetHarian || 0;
+    const tg = whole(t.targetHarian || 0);
 
     const cells = cmpDays.map(d => soldOf(recOf(i, d)) - soldOf(recOf(i, d - 7)));
     const cur = cmpDays.reduce((s, d) => s + soldOf(recOf(i, d)), 0);
@@ -260,18 +298,20 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
         vPrev[v] += b?.v?.[v] || 0;
       }
     });
-    const avgL250 = (days: number[]): number | null => {
-      let sum = 0;
-      let cnt = 0;
-      days.forEach(d => {
-        const x = recOf(i, d)?.l250;
-        if (x !== undefined && x !== null) {
-          sum += Number(x) || 0;
-          cnt++;
-        }
-      });
-      return cnt > 0 ? sum / cnt : null;
+    // YL < 250 = kondisi yang berlanjut: hari tanpa isian memakai isian terakhir (data terakhir) pada tanggal sebelumnya.
+    // Sebelum ada isian pertama bulan ini = null (tidak dibandingkan).
+    const l250At = (d: number): number | null => {
+      for (let k = Math.min(d, dim); k >= 1; k--) {
+        const x = recOf(i, k)?.l250;
+        if (x !== undefined && x !== null) return Number(x) || 0;
+      }
+      return null;
     };
+    const l250Daily: WeekCompare['l250Daily'] = [];
+    for (let d = cw.start; d <= Math.min(cw.end, dim); d++) {
+      if (dow(d) === 0) continue; // Minggu libur
+      l250Daily.push({ day: d, dow: dow(d), cur: d <= updateDay ? l250At(d) : null, prev: d - 7 >= 1 ? l250At(d - 7) : null });
+    }
 
     const planDaysTku = planDaysList.filter(d => planOf(i, d) > 0);
     const planCur = planDaysTku.reduce((s, d) => s + planOf(i, d), 0);
@@ -298,9 +338,9 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
       bbPctCur: cur + bbCur > 0 ? bbCur / (cur + bbCur) : null,
       bbPctPrev: prev + bbPrev > 0 ? bbPrev / (prev + bbPrev) : null,
       absenNow: snap(i, updateDay, 'absen') ?? t.absenYl ?? 0,
-      absenPrev: hasPrevDay ? snap(i, updateDay - 7, 'absen') : null,
+      absenPrev: prevAt(i, 'absen'),
       frekNow: snap(i, updateDay, 'frek') ?? t.frekuensiAbsen ?? 0,
-      frekPrev: hasPrevDay ? snap(i, updateDay - 7, 'frek') : null,
+      frekPrev: prevAt(i, 'frek'),
       accNow,
       accPrev,
       jwpNow,
@@ -309,8 +349,9 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
       sylPrev: accPrev !== null && jwpPrev && jwpPrev > 0 ? Math.floor(accPrev / jwpPrev) : null,
       vCur,
       vPrev,
-      l250Cur: avgL250(cmpDays),
-      l250Prev: avgL250(cmpDays.map(d => d - 7)),
+      l250Cur: l250At(updateDay),
+      l250Prev: updateDay - 7 >= 1 ? l250At(updateDay - 7) : null,
+      l250Daily,
       planCur,
       planReal,
       planDays: planDaysTku.length
@@ -339,9 +380,12 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
       idx: i,
       acc: accNow,
       tgHarian: tg,
-      blHarian: getTargetBulanLalu(state, i),
-      tyHarian: getTargetTahunLalu(state, i),
-      progress: makeProgress(accNow, tg),
+      tgRaw: getTargetHarianRaw(t),
+      blRaw: getTargetBulanLaluRaw(state, i),
+      tyRaw: getTargetTahunLaluRaw(state, i),
+      blHarian: whole(getTargetBulanLalu(state, i)),
+      tyHarian: whole(getTargetTahunLalu(state, i)),
+      progress: makeProgress(accNow, tg, whole(getTargetTahunLalu(state, i))),
       week,
       trend,
       weekSums,
@@ -352,7 +396,9 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
 
   const aggregate = (list: EvalUnit[], name: string, rayon: number): EvalUnit => {
     const acc = list.reduce((s, u) => s + u.acc, 0);
-    const tg = list.reduce((s, u) => s + u.tgHarian, 0);
+    const tg = wholeSum(list.map(u => u.tgRaw ?? u.tgHarian));
+    const blAgg = wholeSum(list.map(u => u.blRaw ?? u.blHarian));
+    const tyAgg = wholeSum(list.map(u => u.tyRaw ?? u.tyHarian));
     const wk = list.map(u => u.week);
     const sum = (f: (w: WeekCompare) => number) => wk.reduce((s, w) => s + f(w), 0);
     const cur = sum(w => w.cur);
@@ -374,9 +420,9 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
       idx: -1,
       acc,
       tgHarian: tg,
-      blHarian: list.reduce((x, u) => x + u.blHarian, 0),
-      tyHarian: list.reduce((x, u) => x + u.tyHarian, 0),
-      progress: makeProgress(acc, tg),
+      blHarian: blAgg,
+      tyHarian: tyAgg,
+      progress: makeProgress(acc, tg, tyAgg),
       week: {
         days: cmpDays,
         cells,
@@ -402,8 +448,14 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
         sylPrev: accPrev !== null && jwpPrev && jwpPrev > 0 ? Math.floor(accPrev / jwpPrev) : null,
         vCur: [0, 1, 2, 3].map(v => wk.reduce((a, w) => a + (w.vCur[v] || 0), 0)),
         vPrev: [0, 1, 2, 3].map(v => wk.reduce((a, w) => a + (w.vPrev[v] || 0), 0)),
-        l250Cur: sumNullable(wk.map(w => w.l250Cur)),
-        l250Prev: sumNullable(wk.map(w => w.l250Prev)),
+        l250Cur: sumKnown(wk.map(w => w.l250Cur)),
+        l250Prev: sumKnown(wk.map(w => w.l250Prev)),
+        l250Daily: (wk[0]?.l250Daily || []).map((x, k) => ({
+          day: x.day,
+          dow: x.dow,
+          cur: sumKnown(wk.map(w => w.l250Daily[k]?.cur ?? null)),
+          prev: sumKnown(wk.map(w => w.l250Daily[k]?.prev ?? null))
+        })),
         planCur: sum(w => w.planCur),
         planReal: sum(w => w.planReal),
         planDays: wk.reduce((m, w) => Math.max(m, w.planDays), 0)

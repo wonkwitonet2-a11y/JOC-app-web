@@ -21,8 +21,14 @@ import {
   getSeedDailyBranchTotal,
   SEED_PERIOD,
   getTargetBulanLalu,
+  getTargetHarian,
+  getTargetHarianRaw,
+  getTargetBulanLaluRaw,
+  getTargetTahunLaluRaw,
+  wholeSum,
   getTargetTahunLalu,
 } from '../services/storage';
+import { foldAbsen, isAbsenDaily } from '../services/absenDaily';
 import { TrendChart } from '../components/TrendChart';
 import { PeringkatTkuTable } from '../components/PeringkatTkuTable';
 import { hitungPeringkat, hitungSkorTku, PeringkatInput, BOBOT, TOTAL_HASIL, TOTAL_KONDISI, fmtBobot } from '../services/peringkat';
@@ -69,7 +75,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   // Aggregated sales totals
-  const totalTarget = filteredTkus.reduce((acc, t) => acc + t.targetHarian, 0);
+  const totalTarget = wholeSum(filteredTkus.map(t => getTargetHarianRaw(t)));
   const variantSums = [0, 0, 0, 0];
   let totalSold = 0;
 
@@ -83,15 +89,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const maxVariant = Math.max(1, ...variantSums);
 
   // Targets comparison
-  const blSum = filteredTkus.reduce((acc, t) => {
-    const rawIdx = state.tkus.indexOf(t);
-    return acc + (getTargetBulanLalu(state, rawIdx));
-  }, 0);
+  const blSum = wholeSum(filteredTkus.map(t => getTargetBulanLaluRaw(state, state.tkus.indexOf(t))));
 
-  const tySum = filteredTkus.reduce((acc, t) => {
-    const rawIdx = state.tkus.indexOf(t);
-    return acc + (getTargetTahunLalu(state, rawIdx));
-  }, 0);
+  const tySum = wholeSum(filteredTkus.map(t => getTargetTahunLaluRaw(state, state.tkus.indexOf(t))));
 
   // Persentase membandingkan rata-rata harian; selisih adalah gap akumulasi terhadap target s/d tanggal update.
   const avgPerDay = totalSold / divider;
@@ -137,15 +137,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   filteredTkus.forEach(t => {
     const rawIdx = state.tkus.indexOf(t);
     let lastRec: DailySalesRecord | null = null;
-    let latestAbsen = t.absenYl ?? 0;
-    let latestFrek = t.frekuensiAbsen ?? 0;
+    const absenDaily = isAbsenDaily(period.key);
+    let latestAbsen = absenDaily ? 0 : (t.absenYl ?? 0);
+    let latestFrek = absenDaily ? 0 : (t.frekuensiAbsen ?? 0);
 
     for (let d = 1; d <= day; d++) {
       const dStr = `${period.key}-${String(d).padStart(2, '0')}`;
       const rec = state.pjd[dStr]?.[rawIdx] || (d === day ? state.todayInputs[rawIdx] : null);
       if (rec) {
-        if (rec.absen !== undefined) latestAbsen = Number(rec.absen) || 0;
-        if (rec.frek !== undefined) latestFrek = Number(rec.frek) || 0;
+        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         lastRec = rec;
       }
     }
@@ -390,7 +391,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const akm = t.penjualanAkm.reduce((a, b) => a + b, 0);
     const avg = akm / divider;
 
-    const tg = t.targetHarian;
+    const tg = getTargetHarian(t);
     const diffTg = akm - tg * divider;
     const pctTg = tg > 0 ? avg / tg : 0;
 
@@ -410,7 +411,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const area = t.jumlahArea || 10;
     const yl = t.jumlahYl || 10;
     const cover = area > 0 ? (yl / area) : 1;
-    const frk = inp?.frek !== undefined ? inp.frek : (t.frekuensiAbsen !== undefined ? t.frekuensiAbsen : 0);
+    let frk = isAbsenDaily(period.key) ? 0 : (t.frekuensiAbsen ?? 0);
+    for (let d = 1; d <= day; d++) {
+      const dStrF = `${period.key}-${String(d).padStart(2, '0')}`;
+      const recF = state.pjd[dStrF]?.[rawIdx] || (d === day ? inp : null);
+      if (recF) frk = foldAbsen(frk, recF.frek, isAbsenDaily(period.key));
+    }
     const jwp = t.akmJwp || 0;
     const s_yl = jwp > 0 ? Math.floor(akm / jwp) : (t.sYl || 0);
 

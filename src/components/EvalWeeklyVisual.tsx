@@ -139,10 +139,10 @@ const KpiTiles: React.FC<{ head: EvalUnit }> = ({ head }) => {
       goodWhenUp: true,
     },
     {
-      label: 'YL < 250',
-      now: w.l250Cur === null ? '—' : f1(w.l250Cur),
+      label: 'YL < 250 (hari ini)',
+      now: w.l250Cur === null ? '—' : formatNumber(w.l250Cur),
       d: w.l250Cur !== null && w.l250Prev !== null ? w.l250Cur - w.l250Prev : null,
-      dText: w.l250Cur !== null && w.l250Prev !== null ? f1(Math.abs(w.l250Cur - w.l250Prev)) : '',
+      dText: w.l250Cur !== null && w.l250Prev !== null ? formatNumber(Math.abs(w.l250Cur - w.l250Prev)) : '',
       goodWhenUp: false,
     },
   ];
@@ -167,6 +167,79 @@ const KpiTiles: React.FC<{ head: EvalUnit }> = ({ head }) => {
           );
         })}
       </div>
+    </div>
+  );
+};
+
+/* ---------- 2b. Mini grafik YL < 250 per hari: Senin vs Senin, Selasa vs Selasa, dst ---------- */
+const YlDailyMini: React.FC<{ ev: ProgressEval; head: EvalUnit }> = ({ ev, head }) => {
+  const [ref, width] = useWidth();
+  const w = head.week;
+  const rows = w.l250Daily;
+  const hasAny = rows.some(r => r.cur !== null || r.prev !== null);
+  const n = rows.length;
+  const H = Math.round(130 * fs(1));
+  const padT = 16;
+  const padB = Math.round(22 * fs(1));
+  const padX = 8;
+  const plotH = H - padT - padB;
+  const maxV = Math.max(1, ...rows.flatMap(r => [r.cur ?? 0, r.prev ?? 0]));
+  const slot = n > 0 ? (width - padX * 2) / n : 0;
+  const bw = Math.max(6, Math.min(22, slot * 0.34));
+  const hOf = (v: number) => Math.max(v > 0 ? 3 : 1, (v / maxV) * plotH);
+  const upd = rows.find(r => r.day === ev.updateDay);
+  let kalimat = '';
+  if (w.l250Cur !== null && w.l250Prev !== null && upd) {
+    const d = w.l250Cur - w.l250Prev;
+    const hari = DAY_NAMES[upd.dow];
+    kalimat = `${hari} tgl ${ev.updateDay}: ${formatNumber(w.l250Cur)} orang vs ${formatNumber(w.l250Prev)} di ${hari} minggu lalu — ${d === 0 ? 'tetap' : d < 0 ? `turun ${formatNumber(-d)} (membaik)` : `naik ${formatNumber(d)} (memburuk)`}.`;
+  }
+  const colOf = (cur: number, prev: number | null) => (prev === null || cur === prev ? '#64748b' : cur < prev ? GOOD : BAD);
+
+  return (
+    <div className={cardCls}>
+      <h3 className={titleCls}>YL &lt; 250 per Hari</h3>
+      <p className={subCls}>Minggu ini vs hari yang sama minggu lalu · lebih sedikit = lebih baik</p>
+      <div ref={ref} className="w-full mt-1">
+        {!hasAny ? (
+          <div className="py-8 text-center text-xs text-neutral-500">Belum ada isian YL &lt; 250.</div>
+        ) : (
+          <svg width={width} height={H} className="block">
+            <line x1={padX} x2={width - padX} y1={padT + plotH} y2={padT + plotH} className="stroke-neutral-300 dark:stroke-neutral-600" strokeWidth={1} />
+            {rows.map((r, k) => {
+              const cx = padX + slot * k + slot / 2;
+              const isUpd = r.day === ev.updateDay;
+              const xPrev = cx - bw - 1;
+              const xCur = cx + 1;
+              return (
+                <g key={r.day}>
+                  {isUpd && <rect x={cx - slot / 2 + 2} y={padT - 12} width={slot - 4} height={plotH + 12 + 4} rx={6} className="fill-neutral-100 dark:fill-neutral-800" opacity={0.7} />}
+                  {r.prev !== null && (
+                    <>
+                      <rect x={xPrev} y={padT + plotH - hOf(r.prev)} width={bw} height={hOf(r.prev)} rx={2} fill={NEUTRAL} opacity={0.55} />
+                      <text x={xPrev + bw / 2} y={padT + plotH - hOf(r.prev) - 3} textAnchor="middle" fontSize={Math.round(10 * fs(1))} className="fill-neutral-500 dark:fill-neutral-400">{formatNumber(r.prev)}</text>
+                    </>
+                  )}
+                  {r.cur !== null && (
+                    <>
+                      <rect x={xCur} y={padT + plotH - hOf(r.cur)} width={bw} height={hOf(r.cur)} rx={2} fill={colOf(r.cur, r.prev)} />
+                      <text x={xCur + bw / 2} y={padT + plotH - hOf(r.cur) - 3} textAnchor="middle" fontSize={Math.round(10 * fs(1))} fontWeight={700} className="fill-neutral-900 dark:fill-neutral-100">{formatNumber(r.cur)}</text>
+                    </>
+                  )}
+                  <text x={cx} y={H - 6} textAnchor="middle" fontSize={Math.round(11 * fs(1))} fontWeight={isUpd ? 800 : 500} className="fill-neutral-600 dark:fill-neutral-300">{DAY_NAMES[r.dow]}</text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+        <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: NEUTRAL, opacity: 0.55 }} />Minggu lalu</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: GOOD }} />Minggu ini lebih baik</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: BAD }} />lebih buruk</span>
+      </div>
+      {kalimat && <p className="mt-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-200">{kalimat}</p>}
+      <p className="mt-0.5 text-[11px] text-neutral-400">Hari tanpa isian memakai isian terakhir.</p>
     </div>
   );
 };
@@ -426,6 +499,8 @@ export const EvalWeeklyVisual: React.FC<Props> = ({ ev, units, head, isTku, year
         <DonutCapaian head={head} />
         <KpiTiles head={head} />
       </div>
+
+      <YlDailyMini ev={ev} head={head} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <ArsipLineChart

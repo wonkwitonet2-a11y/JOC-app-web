@@ -26,15 +26,22 @@ export function buildNotes(ev: ProgressEval, units: EvalUnit[], total: EvalUnit)
 
   // 1. Proyeksi akhir bulan
   if (p.targetMonth > 0) {
+    // Pembanding tahun lalu (acuan per hari kalender x jumlah hari bulan, sama seperti target)
+    const tyPct = p.workLeft > 0 ? p.projectedPctTy : p.pctMonthTy;
+    const tyTxt = p.tyHarian > 0 && tyPct !== null ? ` dan ${formatPercent(tyPct)} dari tahun lalu` : '';
     if (p.status === 'tercapai') {
-      notes.push({ tone: 'good', text: `Target bulan sudah tercapai (${formatNumber(p.acc)} dari ${formatNumber(p.targetMonth)} btl).` });
+      notes.push({ tone: 'good', text: `Target bulan sudah tercapai (${formatNumber(p.acc)} dari ${formatNumber(p.targetMonth)} btl)${p.tyHarian > 0 && tyPct !== null ? `, ${p.workLeft > 0 ? 'proyeksi akhir bulan' : 'bulan selesai di'} ${formatPercent(tyPct)} dari tahun lalu` : ''}.` });
     } else if (p.workLeft === 0) {
-      notes.push({ tone: p.pctToDate !== null && p.pctToDate >= 1 ? 'good' : 'bad', text: `Bulan selesai di ${formatPercent(p.pctToDate)} dari target (selisih ${fmtSigned(p.gapToDate)} btl).` });
+      notes.push({ tone: p.pctToDate !== null && p.pctToDate >= 1 ? 'good' : 'bad', text: `Bulan selesai di ${formatPercent(p.pctToDate)} dari target${tyTxt} (selisih ${fmtSigned(p.gapToDate)} btl).` });
     } else {
       const need = p.needPerDay !== null ? Math.ceil(p.needPerDay) : 0;
+      const needTy = p.needPerDayTy !== null ? Math.ceil(p.needPerDayTy) : null;
+      const needTyTxt = p.tyHarian > 0 && needTy !== null
+        ? (needTy > 0 ? `, dan untuk menyamai tahun lalu perlu ${formatNumber(needTy)} btl/hari` : ', sedangkan tahun lalu sudah terlampaui')
+        : '';
       notes.push({
         tone: p.status === 'aman' ? 'good' : p.status === 'waspada' ? 'warn' : 'bad',
-        text: `Dengan laju ${formatNumber(p.avgPerWorkDay)} btl/hari, akhir bulan diperkirakan ${formatPercent(p.projectedPct)}. Untuk mengejar target perlu ${formatNumber(need)} btl/hari selama ${p.workLeft} hari kerja.`
+        text: `Dengan laju ${formatNumber(p.avgPerWorkDay)} btl/hari, akhir bulan diperkirakan ${formatPercent(p.projectedPct)} dari target${tyTxt}. Untuk mengejar target perlu ${formatNumber(need)} btl/hari${needTyTxt} selama ${p.workLeft} hari kerja.`
       });
     }
   }
@@ -185,6 +192,13 @@ export function buildExportDoc(
         { k: 'Sisa hari kerja', v: { t: p.workLeft > 0 ? `${p.workLeft} hari (tanpa Minggu)` : 'Bulan sudah selesai' } },
         { k: 'Butuh per hari', v: { t: p.needPerDay === null ? '—' : `${formatNumber(Math.ceil(p.needPerDay))} btl (laju kini ${formatNumber(p.avgPerWorkDay)})` } },
         { k: 'Proyeksi akhir bulan', v: { t: `${formatPercent(p.projectedPct)} dari target bulan`, tone: p.projectedPct === null ? undefined : p.projectedPct >= 1 ? 'good' : p.projectedPct >= 0.95 ? 'warn' : 'bad' } },
+        ...(p.tyHarian > 0 && p.needPerDayTy !== null ? [
+          { k: 'Butuh per hari (tahun lalu)', v: { t: p.needPerDayTy <= 0 ? 'Sudah terlampaui' : `${formatNumber(Math.ceil(p.needPerDayTy))} btl` } }
+        ] : []),
+        ...(p.tyHarian > 0 ? [
+          { k: `Capaian vs tahun lalu s/d tgl ${p.updateDay}`, v: { t: formatPercent(p.pctToDateTy), tone: p.pctToDateTy === null ? undefined : p.pctToDateTy >= 1 ? 'good' as const : 'bad' as const } },
+          { k: 'Proyeksi akhir bulan vs tahun lalu', v: { t: `${formatPercent(p.workLeft > 0 ? p.projectedPctTy : p.pctMonthTy)} dari tahun lalu`, tone: (p.workLeft > 0 ? p.projectedPctTy : p.pctMonthTy) === null ? undefined : (p.workLeft > 0 ? p.projectedPctTy! : p.pctMonthTy!) >= 1 ? 'good' as const : 'bad' as const } }
+        ] : []),
         { k: 'Status', v: { t: STATUS_LABEL[p.status], tone: p.status === 'tercapai' || p.status === 'aman' ? 'good' : p.status === 'waspada' ? 'warn' : p.status === 'berat' ? 'bad' : undefined } }
       ]
     });
