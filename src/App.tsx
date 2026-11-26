@@ -22,6 +22,7 @@ import {
   getPeriodInfo,
   saveSupabaseConfigToVault,
   synchronizeAppState,
+  syncTodayInputs,
   switchWorkingPeriod,
   captureMonthSnapshot,
   setLocalSaveHandler,
@@ -464,7 +465,8 @@ export default function App() {
     };
   }, [supabaseSig, refreshFromCloud]);
 
-  // Deteksi otomatis saat tanggal kalender berganti hari (misal lewat tengah malam / buka aplikasi di hari baru)
+  // Deteksi otomatis saat tanggal kalender berganti hari (saat buka aplikasi, lewat tengah malam,
+  // atau kembali dari background) — selalu amankan data hari sebelumnya & reset todayInputs hari baru.
   useEffect(() => {
     const checkDateTransition = () => {
       setRealState(prev => {
@@ -487,29 +489,13 @@ export default function App() {
           }
 
           const nextPjd = pjdUpdated ? { ...prev.pjd, [prevDate]: prevPjdMap } : prev.pjd;
-          const activePjd = nextPjd?.[act.date] || {};
-          const cleanInputs: Record<number, DailySalesRecord> = {};
-          prev.tkus.forEach((_, idx) => {
-            if (activePjd[idx]) {
-              cleanInputs[idx] = { ...activePjd[idx] };
-            } else {
-              cleanInputs[idx] = {
-                v: [0, 0, 0, 0],
-                b: [0, 0, 0, 0],
-                sold: 0,
-                bb: 0,
-                pdmV: [0, 0, 0, 0],
-                pdm: 0,
-                yl: prev.tkus[idx]?.jumlahYl || 10,
-                ar: prev.tkus[idx]?.jumlahArea || 10,
-              };
-            }
-          });
+          const cleanInputs = syncTodayInputs(prev.tkus, nextPjd, act.date);
           return synchronizeAppState({
             ...prev,
             activeDate: act.date,
             currentDayNum: act.day,
             pembagiHari: act.day,
+            pembagiHariMode: 'tanggal',
             todayInputs: cleanInputs,
             pjd: nextPjd
           });
@@ -518,6 +504,7 @@ export default function App() {
       });
     };
 
+    checkDateTransition();
     const dateTimer = setInterval(checkDateTransition, 60000);
     document.addEventListener('visibilitychange', checkDateTransition);
     window.addEventListener('focus', checkDateTransition);
@@ -630,26 +617,6 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [state.theme]);
-
-  // Sinkronkan tanggal aktif dengan kalender (tanpa cut-off).
-  // Hari ini ikut dihitung walau datanya belum disimpan; jika kalender sudah lewat bulan kerja
-  // dan belum disimpan, tanggal berhenti di tanggal terakhir bulan kerja tersebut.
-  useEffect(() => {
-    const sync = () => {
-      setRealState(prev => {
-        const act = computeActiveDate(prev.activePeriod);
-        if (prev.activeDate === act.date && prev.currentDayNum === act.day && prev.pembagiHari === act.day) return prev;
-        return { ...prev, activeDate: act.date, currentDayNum: act.day, pembagiHari: act.day, pembagiHariMode: 'tanggal' };
-      });
-    };
-    sync();
-    const timer = setInterval(sync, 60000);
-    window.addEventListener('focus', sync);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', sync);
-    };
-  }, []);
 
   // Toast Helper
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -1922,7 +1889,13 @@ export default function App() {
     if (nextCfg.u || nextCfg.k) {
       saveSupabaseConfigToVault(nextCfg);
     }
-    setState({ ...getDefaultState(), ...jsonState, supabaseConfig: nextCfg });
+    const base = { ...getDefaultState(), ...jsonState, supabaseConfig: nextCfg };
+    const act = computeActiveDate(base.activePeriod);
+    setState(synchronizeAppState({
+      ...base,
+      activeDate: act.date,
+      currentDayNum: act.day
+    }));
   };
 
   const handleResetDefault = () => {
