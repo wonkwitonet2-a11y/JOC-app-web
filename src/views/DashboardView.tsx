@@ -29,6 +29,7 @@ import {
   getTargetTahunLalu,
 } from '../services/storage';
 import { foldAbsen, isAbsenDaily } from '../services/absenDaily';
+import { AbsenAcc } from '../services/absenArea';
 import { TrendChart } from '../components/TrendChart';
 import { PeringkatTkuTable } from '../components/PeringkatTkuTable';
 import { hitungPeringkat, hitungSkorTku, PeringkatInput, BOBOT, TOTAL_HASIL, TOTAL_KONDISI, fmtBobot } from '../services/peringkat';
@@ -138,14 +139,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const rawIdx = state.tkus.indexOf(t);
     let lastRec: DailySalesRecord | null = null;
     const absenDaily = isAbsenDaily(period.key);
-    let latestAbsen = absenDaily ? 0 : (t.absenYl ?? 0);
+    const absAcc = new AbsenAcc(absenDaily, absenDaily ? 0 : (t.absenYl ?? 0));
+    let latestAbsen = absAcc.value;
     let latestFrek = absenDaily ? 0 : (t.frekuensiAbsen ?? 0);
 
     for (let d = 1; d <= day; d++) {
       const dStr = `${period.key}-${String(d).padStart(2, '0')}`;
       const rec = state.pjd[dStr]?.[rawIdx] || (d === day ? state.todayInputs[rawIdx] : null);
       if (rec) {
-        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        absAcc.add(rec); latestAbsen = absAcc.value;
         latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         lastRec = rec;
       }

@@ -1,5 +1,6 @@
 import { AppState, DailySalesRecord } from '../types';
 import { foldAbsen, isAbsenDaily } from './absenDaily';
+import { AbsenAcc } from './absenArea';
 import { getPeriodInfo, getPembagiHari, SEED_PERIOD, getJwpAsOf, getTargetBulanLalu, getTargetTahunLalu, getTargetHarianRaw, getTargetBulanLaluRaw, getTargetTahunLaluRaw, wholeSum } from './storage';
 
 /**
@@ -222,10 +223,14 @@ export function buildProgressEval(state: AppState, weeks: WeekDef[]): ProgressEv
 
   const snap = (idx: number, upto: number, field: 'absen' | 'frek'): number | null => {
     let v: number | null = null;
+    const absAcc = new AbsenAcc(isAbsenDaily(period.key), 0);
     for (let d = 1; d <= Math.min(upto, dim); d++) {
       const r = recOf(idx, d);
       const x = r ? r[field] : undefined;
-      if (x !== undefined && x !== null) v = foldAbsen(v ?? 0, x, isAbsenDaily(period.key));
+      if (x !== undefined && x !== null) {
+        if (field === 'absen') { absAcc.add(r); v = absAcc.value; }
+        else v = foldAbsen(v ?? 0, x, isAbsenDaily(period.key));
+      }
     }
     return v;
   };

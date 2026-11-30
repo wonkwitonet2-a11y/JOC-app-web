@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Calendar, ChevronDown, ChevronRight, Download, Layers } from 'lucide-react';
 import { AppState, VariantCode, DailySalesRecord } from '../types';
 import { foldAbsen, isAbsenDaily } from '../services/absenDaily';
+import { AbsenAcc } from '../services/absenArea';
 import { weekCompareRange, compareWeek, dateKeyOf } from '../services/weekCompare';
 import {
   formatNumber,
@@ -269,14 +270,15 @@ export const BreakdownRealisasiView: React.FC<BreakdownRealisasiViewProps> = ({
       let last: DailySalesRecord | null = null;
       const periodKey = `${year}-${String(month).padStart(2, '0')}`;
       const absenDaily = isAbsenDaily(periodKey);
-      let latestAbsen = absenDaily ? 0 : (t.absenYl ?? 0);
+      const absAcc = new AbsenAcc(absenDaily, absenDaily ? 0 : (t.absenYl ?? 0));
+      let latestAbsen = absAcc.value;
       let latestFrek = absenDaily ? 0 : (t.frekuensiAbsen ?? 0);
       for (let d = 1; d <= Math.min(updateDay, daysInMonth); d++) {
         const rec = getRecordFor(isoDate(d), idx);
         if (!rec) continue;
         o.bb += rec.bb || 0;
         o.pdm += rec.pdm || (rec.pdmV ? rec.pdmV.reduce((a, b) => a + b, 0) : 0);
-        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        absAcc.add(rec); latestAbsen = absAcc.value;
         latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         last = rec;
       }

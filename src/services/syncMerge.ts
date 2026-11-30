@@ -16,6 +16,7 @@
 export const SYNC_KEYS = [
   'pjd',
   'hjd',
+  'todayInputs',
   'sisaStock',
   'breakdown',
   'breakdownPerVariant',
@@ -37,6 +38,7 @@ export type Syncable = Partial<Record<SyncKey, any>>;
 const DEPTH: Record<Exclude<SyncKey, 'tkus'>, number> = {
   pjd: 2,
   hjd: 2, // tanggal -> TKU -> satu catatan operasional utuh
+  todayInputs: 1,
   sisaStock: 1, // tku.id -> satu rekaman utuh (diperbarui sebagai satu kesatuan)
   breakdown: 1,
   breakdownPerVariant: 2,
@@ -193,6 +195,11 @@ function mergeDailyRecord(
       pdm: r.pdm ?? l.pdm,
       absen: l.absen ?? r.absen,
       frek: l.frek ?? r.frek,
+      areaText: l.areaText ?? r.areaText,
+      areaC: l.areaC ?? r.areaC,
+      areaD: l.areaD ?? r.areaD,
+      vTku: l.vTku ?? r.vTku,
+      sTku: l.sTku ?? r.sTku,
       l250: l.l250 ?? r.l250,
       l300: l.l300 ?? r.l300,
       jwpManual: (l.jwpManual && l.jwpManual > 0) ? l.jwpManual : (r.jwpManual ?? l.jwpManual),
@@ -213,6 +220,11 @@ function mergeDailyRecord(
       pdm: l.pdm ?? r.pdm,
       absen: l.absen ?? r.absen,
       frek: l.frek ?? r.frek,
+      areaText: l.areaText ?? r.areaText,
+      areaC: l.areaC ?? r.areaC,
+      areaD: l.areaD ?? r.areaD,
+      vTku: l.vTku ?? r.vTku,
+      sTku: l.sTku ?? r.sTku,
       l250: l.l250 ?? r.l250,
       l300: l.l300 ?? r.l300,
       jwpManual: (l.jwpManual && l.jwpManual > 0) ? l.jwpManual : (r.jwpManual ?? l.jwpManual),
@@ -243,6 +255,11 @@ function mergeDailyRecord(
     ar: l.ar ?? r.ar,
     absen: l.absen ?? r.absen,
     frek: l.frek ?? r.frek,
+    areaText: l.areaText ?? r.areaText,
+    areaC: l.areaC ?? r.areaC,
+    areaD: l.areaD ?? r.areaD,
+    vTku: l.vTku ?? r.vTku,
+    sTku: l.sTku ?? r.sTku,
     l250: l.l250 ?? r.l250,
     l300: l.l300 ?? r.l300,
     jwpManual: (l.jwpManual && l.jwpManual > 0) ? l.jwpManual : (r.jwpManual ?? l.jwpManual),
@@ -296,6 +313,21 @@ function runMerge(base: Syncable | null, local: Syncable, remote: Syncable, nb: 
         }
       });
       out.pjd = mergedPjd;
+      return;
+    }
+
+    if (key === 'todayInputs') {
+      const lt = (local.todayInputs || {}) as Record<string, any>;
+      const rt = (remote.todayInputs || {}) as Record<string, any>;
+      const bt = (!nb && base && base.todayInputs ? base.todayInputs : {}) as Record<string, any>;
+      const allTkuKeys = new Set<string>([...Object.keys(lt), ...Object.keys(rt)]);
+      const mergedInputs: Record<string, any> = Array.isArray(lt) || Array.isArray(rt) ? [] : {};
+
+      allTkuKeys.forEach(tkuKey => {
+        const mRec = mergeDailyRecord(bt[tkuKey], lt[tkuKey], rt[tkuKey], nb, stats);
+        if (mRec !== undefined) mergedInputs[tkuKey] = mRec;
+      });
+      out.todayInputs = mergedInputs;
       return;
     }
 

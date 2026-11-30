@@ -4,6 +4,8 @@ import {
   Download
 } from 'lucide-react';
 import { AppState, VARIANTS, VariantCode, DailySalesRecord } from '../types';
+import { isAbsenDaily } from '../services/absenDaily';
+import { isDroppingName, isDropVisit, isTkuOnlyDay, multiplierByVisit } from '../services/targetMultiplier';
 import { 
   formatNumber, 
   formatPercent, 
@@ -113,6 +115,7 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
     let frek = 0;
     let l250 = 0;
     let l300 = 0;
+    let tku = 0; // bagian penjualan TKU saja (sudah termasuk di sold)
     const vTotal = [0, 0, 0, 0];
 
     state.tkus.forEach((t, idx) => {
@@ -130,6 +133,7 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
       const dayL300 = rec?.l300 ?? t.l300 ?? 0;
 
       sold += daySold;
+      tku += rec?.sTku ?? 0;
       bb += dayBb;
       pdm += dayPdm;
       absen += dayAbsen;
@@ -149,7 +153,7 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
       });
     });
 
-    return { sold, bb, pdm, jwp, absen, frek, l250, l300, vTotal };
+    return { sold, bb, pdm, jwp, absen, frek, l250, l300, vTotal, tku };
   };
 
   const r1Sum = computeDailySums(1);
@@ -161,20 +165,13 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
   // kalau Sabtu juga kosong = x3. Dihitung per TKU dari transaksi TKU itu sendiri, dan menengok
   // sampai ke bulan sebelumnya (tanggal 1 yang jatuh hari Senin = x2).
   const getTkuDayMult = (tkuIdx: number, d: number): number => {
-    if (new Date(PY, PM0, d).getDay() === 0) return 0;
-    let skipped = 0;
-    for (let step = 1; step <= 7; step++) {
-      const prevD = d - step;
-      const prevIsSun = new Date(PY, PM0, prevD).getDay() === 0;
-      if (prevD >= 1) {
-        if (prevIsSun || getTkuDailySales(tkuIdx, prevD, 'ALL') === 0) skipped++;
-        else break;
-      } else {
-        if (prevIsSun) skipped++;
-        else break;
-      }
+    const weekday = (day: number) => new Date(PY, PM0, day).getDay();
+    // TKU dropping (mode harian): hari transaksi = hari kunjungan (absen atau penjualan YL).
+    if (isDroppingName(state.tkus[tkuIdx]?.nama) && isAbsenDaily(state.activePeriod.slice(0, 7))) {
+      const recOfDay = (day: number) => getRecordFor(getIsoDate(day), tkuIdx);
+      return multiplierByVisit(d, weekday, day => isDropVisit(recOfDay(day)), day => isTkuOnlyDay(recOfDay(day)));
     }
-    return skipped + 1;
+    return multiplierByVisit(d, weekday, day => getTkuDailySales(tkuIdx, day, 'ALL') > 0);
   };
   // Target efektif hari terpilih = target harian x pengali
   const effT = (t: (typeof state.tkus)[number]): number =>
@@ -441,9 +438,16 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
           <h2 className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
             Penjualan per TKU
           </h2>
-          <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-2.5 py-1 rounded-lg border border-brand-200/60 dark:border-brand-900/40">
-            Total: {formatNumber(cabangSum.sold)} btl
-          </span>
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="text-xs font-mono font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-2.5 py-1 rounded-lg border border-brand-200/60 dark:border-brand-900/40">
+              Total: {formatNumber(cabangSum.sold)} btl
+            </span>
+            {cabangSum.tku > 0 && (
+              <span className="text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+                YL {formatNumber(cabangSum.sold - cabangSum.tku)} + TKU {formatNumber(cabangSum.tku)}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -517,6 +521,11 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-neutral-900 dark:text-neutral-100">
                       {sold !== undefined ? formatNumber(sold) : '—'}
+                      {(rec?.sTku ?? 0) > 0 && (
+                        <span className="block text-[10px] font-sans font-semibold text-sky-600 dark:text-sky-400">
+                          YL {formatNumber(sold - (rec?.sTku ?? 0))} + TKU {formatNumber(rec?.sTku ?? 0)}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-2.5 text-right text-neutral-600 dark:text-neutral-300">
                       {formatNumber(effT(t))}{getTkuDayMult(idx, selectedDay) > 1 && (<span className="ml-1 text-xs font-sans font-bold text-brand-600 dark:text-brand-400">×{getTkuDayMult(idx, selectedDay)}</span>)}
@@ -632,6 +641,11 @@ export const PenjualanHarianView: React.FC<PenjualanHarianViewProps> = ({
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-neutral-900 dark:text-neutral-100">
                       {sold !== undefined ? formatNumber(sold) : '—'}
+                      {(rec?.sTku ?? 0) > 0 && (
+                        <span className="block text-[10px] font-sans font-semibold text-sky-600 dark:text-sky-400">
+                          YL {formatNumber(sold - (rec?.sTku ?? 0))} + TKU {formatNumber(rec?.sTku ?? 0)}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-2.5 text-right text-neutral-600 dark:text-neutral-300">
                       {formatNumber(effT(t))}{getTkuDayMult(idx, selectedDay) > 1 && (<span className="ml-1 text-xs font-sans font-bold text-brand-600 dark:text-brand-400">×{getTkuDayMult(idx, selectedDay)}</span>)}

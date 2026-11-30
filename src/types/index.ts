@@ -55,6 +55,12 @@ export interface DailySalesRecord {
   jwpManual?: number; // JWP kumulatif yang diisi manual oleh TKU (nilai terbaru berlaku)
   absen?: number;
   frek?: number;
+  // Absen berbasis kode area (lihat services/absenArea.ts). absen & frek di atas tetap diisi (harian) agar kode lama berjalan.
+  areaText?: string; // teks yang diketik, mis. "2, 3" atau "203"
+  areaC?: number[]; // area center yang hadir pada hari ini
+  areaD?: number[]; // area dropping yang hadir pada hari ini (203 -> 3)
+  vTku?: [number, number, number, number]; // penjualan TKU saja per varian [YO, OM, OS, YT] (tanpa BB/PDM)
+  sTku?: number; // total penjualan TKU saja (jumlah vTku); total hari = sold + sTku
   u?: number; // timestamp ms saat data ini diedit/disimpan
 }
 

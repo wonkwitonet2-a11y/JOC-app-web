@@ -11,6 +11,7 @@ import {
 } from '../data/initialData';
 import { DEFAULT_SUPABASE_CONFIG } from '../config/defaultSupabase';
 import { foldAbsen, isAbsenDaily } from './absenDaily';
+import { AbsenAcc } from './absenArea';
 import { SYNC_KEYS, Syncable, deepEq, mergeSyncable, pickSyncable } from './syncMerge';
 
 export const STORAGE_KEY = 'yakult_sales_system_v11';
@@ -235,12 +236,11 @@ const SYNC_META_KEY = 'yakult_sb_sync_meta_v1';
 
 interface SyncMeta { ts: number; hash: string; u: string; tok?: string; mode?: 'version' | 'updated_at'; }
 
-// Field yang hanya soal tampilan / turunan kalender atau turunan langsung dari pjd[activeDate].
-// Tidak perlu disimpan ke cloud ataupun memicu upload saat berganti hari.
+// Field yang hanya soal tampilan / turunan kalender. Berubah saat pindah menu, ganti
+// tema, atau ganti hari, tetapi bukan data penjualan, jadi tidak perlu memicu upload.
 const VOLATILE_KEYS = [
   'role', 'activeTkuId', 'currentMenu', 'selectedRayon', 'theme',
-  'activeDate', 'currentDayNum', 'pembagiHari', 'pembagiHariMode',
-  'todayInputs'
+  'activeDate', 'currentDayNum', 'pembagiHari', 'pembagiHariMode'
 ] as const;
 
 function cyrb53(str: string): string {
@@ -255,10 +255,27 @@ function cyrb53(str: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + str.length;
 }
 
+// Catatan harian kosong (semua nol) yang dibuat otomatis saat ganti hari bukan data baru,
+// jadi tidak boleh membuat HP dianggap "punya perubahan belum terkirim".
+const isBlankDaily = (r: any): boolean => {
+  if (!r || typeof r !== 'object') return true;
+  const zeros = (a: any) => !Array.isArray(a) || a.every((x: any) => !Number(x));
+  return zeros(r.v) && zeros(r.b) && zeros(r.pdmV) &&
+    !Number(r.sold) && !Number(r.bb) && !Number(r.pdm) &&
+    !Number(r.absen) && !Number(r.frek) && !Number(r.l250) && !Number(r.l300) && !Number(r.jwpCustom) &&
+    !Number(r.sTku) && !r.areaText;
+};
+
 export function computeSyncHash(state: AppState): string {
   const rest: Record<string, unknown> = { ...(state as unknown as Record<string, unknown>) };
   VOLATILE_KEYS.forEach(k => { delete rest[k]; });
   delete rest.supabaseConfig;
+  const ti = rest.todayInputs as Record<string, any> | undefined;
+  if (ti && typeof ti === 'object') {
+    const filled: Record<string, any> = {};
+    Object.keys(ti).forEach(k => { if (!isBlankDaily(ti[k])) filled[k] = ti[k]; });
+    rest.todayInputs = filled;
+  }
   return cyrb53(JSON.stringify(rest));
 }
 
@@ -584,15 +601,9 @@ export async function loadStateFromSupabase(
     let merged = applySyncable(followPeriod ? { ...local, activePeriod: `${remotePeriodKey}-01` } : local, mergedSync);
     if (followPeriod) merged = followCloudPeriod(merged, remotePeriodKey);
 
-    // Tanggal aktif harus mengikuti bulan kerja yang tersimpan di cloud jika beda,
-    // lalu selaraskan ulang todayInputs & agregat TKU terhadap tanggal aktif tersebut.
+    // Tanggal aktif harus mengikuti bulan kerja yang tersimpan di cloud jika beda
     const remoteAct = computeActiveDate(merged.activePeriod);
-    merged = synchronizeAppState({
-      ...merged,
-      activeDate: remoteAct.date,
-      currentDayNum: remoteAct.day,
-      pembagiHari: remoteAct.day
-    });
+    merged = { ...merged, activeDate: remoteAct.date, currentDayNum: remoteAct.day, pembagiHari: remoteAct.day };
 
     // Masih ada perubahan lokal yang belum ada di cloud? Tandai "belum tersinkron" supaya terkirim.
     const hasLocalOnly = known ? !localClean : !deepEq(r.merged, remoteSync);
@@ -1934,9 +1945,7 @@ export function loadAppState(): AppState {
         Object.keys(parsed.archives || {}).forEach(k => {
           if (!INITIAL_ARCHIVES[k]) userArchives[k] = parsed.archives[k];
         });
-        const mergedPjd = { ...defaultState.pjd, ...(parsed.pjd || {}) };
-        const act = computeActiveDate(defaultState.activePeriod);
-        return synchronizeAppState({
+        return {
           ...defaultState,
           supabaseConfig: finalCfg,
           role: activeSession ? activeSession.role : null,
@@ -1945,7 +1954,7 @@ export function loadAppState(): AppState {
           monthStore: carriedStore,
           weeklyNotes: { ...(parsed.weeklyNotes || {}) },
           weeklyReplies: { ...(parsed.weeklyReplies || {}) },
-          pjd: mergedPjd,
+          pjd: { ...defaultState.pjd, ...(parsed.pjd || {}) },
           hjd: { ...(defaultState.hjd || {}), ...(parsed.hjd || {}) },
           sisaStock: userStock,
           breakdown: parsed.breakdown || defaultState.breakdown,
@@ -1953,9 +1962,9 @@ export function loadAppState(): AppState {
           targetBulanLalu: parsed.targetBulanLalu || defaultState.targetBulanLalu,
           targetTahunLalu: parsed.targetTahunLalu || defaultState.targetTahunLalu,
           targetPerVariant: parsed.targetPerVariant || defaultState.targetPerVariant,
-          todayInputs: syncTodayInputs(defaultState.tkus, mergedPjd, act.date),
+          todayInputs: parsed.todayInputs || defaultState.todayInputs,
           archives: { ...defaultState.archives, ...userArchives }
-        });
+        };
       }
 
       const merged: AppState = { ...defaultState, ...parsed, sisaStock: userStock };
@@ -1999,7 +2008,25 @@ export function loadAppState(): AppState {
       // Sinkronisasi todayInputs murni terhadap tanggal aktif (act.date).
       // Jika pada tanggal aktif sudah ada data tersimpan di pjd, pakai data tersebut.
       // Jika belum ada data di pjd untuk tanggal aktif, setel seluruh kolom ke 0 (bukan membawa data hari kemarin/lalu).
-      merged.todayInputs = syncTodayInputs(merged.tkus, merged.pjd, act.date);
+      const activePjd = merged.pjd?.[act.date] || {};
+      const syncedTodayInputs: Record<number, DailySalesRecord> = {};
+      merged.tkus.forEach((_, idx) => {
+        if (activePjd[idx]) {
+          syncedTodayInputs[idx] = { ...activePjd[idx] };
+        } else {
+          syncedTodayInputs[idx] = {
+            v: [0, 0, 0, 0],
+            b: [0, 0, 0, 0],
+            sold: 0,
+            bb: 0,
+            pdmV: [0, 0, 0, 0],
+            pdm: 0,
+            yl: merged.tkus[idx]?.jumlahYl || 10,
+            ar: merged.tkus[idx]?.jumlahArea || 10,
+          };
+        }
+      });
+      merged.todayInputs = syncedTodayInputs;
 
       // Cut-off sudah dihapus: buang sisa pengaturan lama dari data tersimpan
       delete (merged as unknown as Record<string, unknown>).cutoffHari;
@@ -2157,39 +2184,12 @@ function normalizeNamaJember1(state: AppState): AppState {
   return changed ? { ...state, tkus, archives } : state;
 }
 
-export function syncTodayInputs(
-  tkus: TkuItem[],
-  pjd: AppState['pjd'] | undefined,
-  activeDate: string
-): Record<number, DailySalesRecord> {
-  const activePjd = pjd?.[activeDate] || {};
-  const out: Record<number, DailySalesRecord> = {};
-  (tkus || []).forEach((t, idx) => {
-    if (activePjd[idx]) {
-      out[idx] = { ...activePjd[idx] };
-    } else {
-      out[idx] = {
-        v: [0, 0, 0, 0],
-        b: [0, 0, 0, 0],
-        sold: 0,
-        bb: 0,
-        pdmV: [0, 0, 0, 0],
-        pdm: 0,
-        yl: t?.jumlahYl || 10,
-        ar: t?.jumlahArea || 10,
-      };
-    }
-  });
-  return out;
-}
-
 export function synchronizeAppState(state: AppState): AppState {
   state = normalizeNamaJember1(state);
   const period = getPeriodInfo(state);
   const isSeed = period.key === SEED_PERIOD; // hanya bulan data resmi yang boleh memakai angka dasar spreadsheet
+  const divider = getPembagiHari(state);
   const pjd = { ...(state.pjd || {}) };
-  const syncedTodayInputs = syncTodayInputs(state.tkus, pjd, state.activeDate);
-  const divider = getPembagiHari({ ...state, todayInputs: syncedTodayInputs });
 
   const nextTkus = state.tkus.map((t, idx) => {
     let sumV: [number, number, number, number] = [0, 0, 0, 0];
@@ -2200,7 +2200,8 @@ export function synchronizeAppState(state: AppState): AppState {
     const masterArea = t.jumlahArea || 10;
 
     const absenDaily = isAbsenDaily(period.key);
-    let latestAbsen = isSeed ? (t.absenYl ?? 0) : 0;
+    const absAcc = new AbsenAcc(absenDaily, isSeed ? (t.absenYl ?? 0) : 0);
+    let latestAbsen = absAcc.value;
     let latestFrek = isSeed ? (t.frekuensiAbsen ?? 0) : 0;
     const sumB: [number, number, number, number] = [0, 0, 0, 0];
     let latestYl = masterYl;
@@ -2223,7 +2224,7 @@ export function synchronizeAppState(state: AppState): AppState {
           for (let k = 0; k < 4; k++) sumB[k] += Number(rec.b[k]) || 0;
         }
         akmBb += Number(rec.bb) || 0;
-        latestAbsen = foldAbsen(latestAbsen, rec.absen, absenDaily);
+        absAcc.add(rec); latestAbsen = absAcc.value;
         latestFrek = foldAbsen(latestFrek, rec.frek, absenDaily);
         if (rec.yl !== undefined && rec.yl > 0) latestYl = rec.yl;
         if (rec.l250 !== undefined) latestL250 = Number(rec.l250) || 0;
@@ -2231,12 +2232,12 @@ export function synchronizeAppState(state: AppState): AppState {
       }
     }
 
-    // Periksa juga todayInputs (turunan resmi dari pjd[activeDate])
-    const todayRec = syncedTodayInputs[idx];
+    // Periksa juga todayInputs (input aktif hari ini yang baru diketik/diisi chip)
+    const todayRec = state.todayInputs?.[idx];
     if (todayRec) {
       // Mode harian: jangan hitung dua kali kalau tanggal aktif sudah tersimpan di pjd.
       if (!absenDaily || !pjd[state.activeDate]?.[idx]) {
-        latestAbsen = foldAbsen(latestAbsen, todayRec.absen, absenDaily);
+        absAcc.add(todayRec); latestAbsen = absAcc.value;
         latestFrek = foldAbsen(latestFrek, todayRec.frek, absenDaily);
       }
       if (todayRec.l250 !== undefined) latestL250 = Number(todayRec.l250) || 0;
@@ -2300,7 +2301,6 @@ export function synchronizeAppState(state: AppState): AppState {
   return {
     ...state,
     pembagiHari: divider,
-    todayInputs: syncedTodayInputs,
     tkus: nextTkus,
     bbHarian: nextBbHarian,
   };

@@ -1,5 +1,6 @@
 import { AppState, TkuItem, DailySalesRecord } from '../types';
 import { foldAbsen, isAbsenDaily } from './absenDaily';
+import { AbsenAcc } from './absenArea';
 import { getPeriodInfo, getPembagiHari, SEED_PERIOD, getTargetBulanLalu, getTargetTahunLalu, getTargetHarianRaw, getTargetBulanLaluRaw, getTargetTahunLaluRaw, wholeSum } from './storage';
 
 export interface EvaluasiRow {
@@ -130,7 +131,8 @@ export function buildEvaluasiData(state: AppState): {
     // Bulan non-seed mulai dari 0 (angka akumulatif); t.absenYl berisi angka terbaru seluruh bulan,
     // jangan dipakai sebagai titik awal agar tanggal lebih awal tidak menampilkan angka masa depan.
     const startFromBase = period.key === SEED_PERIOD;
-    let latestAbsen = startFromBase ? (t.absenYl ?? 0) : 0;
+    const absAcc = new AbsenAcc(isAbsenDaily(period.key), startFromBase ? (t.absenYl ?? 0) : 0);
+    let latestAbsen = absAcc.value;
     let latestFrek = startFromBase ? (t.frekuensiAbsen ?? 0) : 0;
     let lastRec: DailySalesRecord | null = null;
 
@@ -139,7 +141,7 @@ export function buildEvaluasiData(state: AppState): {
       const rec = state.pjd[dStr]?.[idx] || (d === day ? state.todayInputs[idx] : null);
       if (rec) {
         akmBb += rec.bb || 0;
-        latestAbsen = foldAbsen(latestAbsen, rec.absen, isAbsenDaily(period.key));
+        absAcc.add(rec); latestAbsen = absAcc.value;
         latestFrek = foldAbsen(latestFrek, rec.frek, isAbsenDaily(period.key));
         lastRec = rec;
       }
