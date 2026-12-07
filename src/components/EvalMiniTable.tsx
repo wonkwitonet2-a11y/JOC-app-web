@@ -1,6 +1,6 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import { EvaluasiRow } from '../services/evaluasi';
-import { formatNumber, formatPercent, getStatusClass, getBbStatusClass } from '../services/storage';
+import { formatNumber, formatPercent, getStatusClass, getBbStatusClass, getSylStatusClass } from '../services/storage';
 import { buildBestLookup, BEST_CELL_CLASS, BestKey } from '../services/evalBest';
 import { Table, LayoutGrid, ArrowRightLeft } from 'lucide-react';
 
@@ -161,7 +161,7 @@ export const EvalMiniTable: React.FC<EvalMiniTableProps> = ({
         </td>
 
         {/* 6. s/YL */}
-        <td style={fitCellStyle} className={`${tdCls} font-bold text-brand-600 dark:text-brand-400${b('syl')}`}>
+        <td style={fitCellStyle} className={`${tdCls} font-bold ${getSylStatusClass(r.syl)}${b('syl')}`}>
           {formatNumber(r.syl)}
         </td>
 
@@ -360,7 +360,7 @@ export const EvalMiniTable: React.FC<EvalMiniTableProps> = ({
                     </div>
                     <div>
                       <span className="text-xs text-neutral-500 dark:text-neutral-400 block">s/YL</span>
-                      <span className={`font-bold text-brand-600 dark:text-brand-400 block${b('syl')}`}>
+                      <span className={`font-bold block ${getSylStatusClass(r.syl)}${b('syl')}`}>
                         {formatNumber(r.syl)}
                       </span>
                     </div>
@@ -423,7 +423,7 @@ export const EvalMiniTable: React.FC<EvalMiniTableProps> = ({
               </div>
               <div>
                 <span className="text-neutral-400 text-xs block">s/YL</span>
-                <span className="font-bold text-xs sm:text-sm text-brand-400">{formatNumber(cabangTotal.syl)}</span>
+                <span className={`font-bold text-xs sm:text-sm ${getSylStatusClass(cabangTotal.syl, true)}`}>{formatNumber(cabangTotal.syl)}</span>
               </div>
               <div>
                 <span className="text-neutral-400 text-xs block">% CA</span>

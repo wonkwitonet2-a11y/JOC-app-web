@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Konsep Dashboard Yakult Cabang Jember — Admin, TKU & Evaluasi Mingguan</title>
+  <style>
+    :root {
+      --bg-outer-1: #0b6457;
+      --bg-outer-2: #0a4452;
+      --shell-bg: #f1f7f6;
+      --sidebar-1: #0d3847;
+      --sidebar-2: #12515c;
+      --card-bg: #ffffff;
+      --text-main: #0f292e;
+      --text-muted: #5b757a;
+      --border: #dfecea;
+      --emerald: #10b981;
+      --emerald-deep: #059669;
+      --teal: #0d9488;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --indigo: #4f6bed;
+      --sky: #0ea5e9;
+      --shadow-shell: 0 28px 70px rgba(4, 31, 36, 0.42);
+      --shadow-card: 0 6px 20px rgba(15, 58, 63, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 12% 18%, #15806d 0%, transparent 42%),
+                  radial-gradient(circle at 88% 82%, #0c586b 0%, transparent 45%),
+                  linear-gradient(135deg, var(--bg-outer-1), var(--bg-outer-2));
+      min-height: 100vh;
+      padding: 20px;
+      color: var(--text-main);
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      background: var(--shell-bg);
+      border-radius: 28px;
+      box-shadow: var(--shadow-shell);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      overflow: hidden;
+      min-height: 860px;
+    }
+
+    /* ===== SIDEBAR ===== */
+    .sidebar {
+      background: linear-gradient(180deg, var(--sidebar-1) 0%, var(--sidebar-2) 100%);
+      color: #e6f4f1;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      position: relative;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 6px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .brand-icon {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2dd4bf, #10b981);
+      display: grid; place-items: center;
+      color: #06322c; font-weight: 900; font-size: 16px;
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.25; text-transform: uppercase; }
+    .brand-sub { font-size: 11px; color: #9ad1c9; font-weight: 500; margin-top: 2px; }
+
+    .nav-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #7eb8b2; padding: 10px 8px 6px;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 6px; }
+    .nav-btn {
+      width: 100%; border: 0; background: transparent; color: #cde6e2;
+      padding: 11px 12px; border-radius: 14px;
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.18s ease; text-align: left;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
+    .nav-btn.active {
+      background: linear-gradient(90deg, #10b981 0%, #14b8a6 100%);
+      color: #052e28; font-weight: 800;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.32);
+    }
+    .nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+    .sidebar-filter {
+      background: rgba(6, 30, 38, 0.42);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 11px;
+    }
+    .filter-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px; }
+    .pill-btn {
+      border: 0; border-radius: 9px; padding: 6px 4px; font-size: 11px; font-weight: 700;
+      background: rgba(255,255,255,0.08); color: #c7e2de; cursor: pointer; transition: 0.15s;
+    }
+    .pill-btn:hover { background: rgba(255,255,255,0.16); }
+    .pill-btn.active { background: #fbbf24; color: #1f2937; }
+
+    .matrix-box {
+      background: rgba(6, 30, 38, 0.5);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 11px;
+    }
+    .matrix-years { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 8px; }
+    .matrix-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .m-cell {
+      border: 0; border-radius: 7px; padding: 5px 4px; font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.07); color: #b7d7d2; cursor: pointer; text-align: center;
+      transition: 0.15s;
+    }
+    .m-cell:hover { background: rgba(255,255,255,0.15); color: #fff; }
+    .m-cell.active-year { background: #fbbf24; color: #1f2937; }
+    .m-cell.active-month { background: #2dd4bf; color: #052e28; }
+    .m-cell.active-week { background: #10b981; color: #fff; }
+    .m-cell.muted { opacity: 0.42; cursor: default; }
+
+    /* ===== MAIN ===== */
+    .main {
+      padding: 20px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .topbar-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #0b2d33; }
+    .topbar-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
+    .topbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge-live {
+      background: #dcfce7; color: #065f46; border: 1px solid #a7f3d0;
+      padding: 6px 11px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot-live { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    .tku-select {
+      padding: 7px 12px; border-radius: 11px; border: 1px solid #cde2df;
+      background: #fff; font-size: 12.5px; font-weight: 700; color: #0b2d33;
+      cursor: pointer; outline: none; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+
+    /* ===== KPI ROW ===== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi-card {
+      border-radius: 18px;
+      padding: 15px 16px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 116px;
+    }
+    .kpi-grad-emerald {
+      background: linear-gradient(135deg, #12b886 0%, #0d9488 100%);
+      color: #fff;
+    }
+    .kpi-grad-teal {
+      background: linear-gradient(135deg, #22c58b 0%, #0ca678 100%);
+      color: #fff;
+    }
+    .kpi-grad-indigo {
+      background: linear-gradient(135deg, #5273e8 0%, #4355c9 100%);
+      color: #fff;
+    }
+    .kpi-white {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+    .kpi-label { font-size: 11.5px; font-weight: 700; opacity: 0.9; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .kpi-val { font-size: 25px; font-weight: 800; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .kpi-sub { font-size: 11px; margin-top: 8px; opacity: 0.92; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .kpi-deco { position: absolute; right: 10px; bottom: 8px; opacity: 0.25; pointer-events: none; }
+    .kpi-progress-track { height: 5px; background: #e5efed; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .kpi-progress-fill { height: 100%; border-radius: 99px; }
+
+    /* s/YL Color Chips (Rule: <255 Red, 255-259 Amber, >=260 Green) */
+    .syl-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 7px; font-size: 11px; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .syl-red { background: #fee2e2; color: #b91c1c; }
+    .syl-amber { background: #fef3c7; color: #b45309; }
+    .syl-green { background: #d1fae5; color: #047857; }
+    .syl-text-red { color: #dc2626; font-weight: 800; }
+    .syl-text-amber { color: #d97706; font-weight: 800; }
+    .syl-text-green { color: #059669; font-weight: 800; }
+
+    /* ===== BENTO GRID ===== */
+    .mid-grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 14px;
+    }
+    .bot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+      display: flex; flex-direction: column;
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 13.5px; font-weight: 800; color: #0f2f35; }
+    .card-meta { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+
+    .legend-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    /* Horizontal bars */
+    .hbar-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .hbar-row { display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 8px; font-size: 11.5px; }
+    .hbar-name { font-weight: 700; color: #193b40; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hbar-track { height: 11px; background: #eaf2f1; border-radius: 99px; overflow: hidden; }
+    .hbar-fill { height: 100%; border-radius: 99px; transition: width 0.35s ease; }
+    .hbar-val { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* Leaderboard */
+    .lb-list { display: flex; flex-direction: column; gap: 8px; }
+    .lb-item {
+      display: grid; grid-template-columns: 32px 1fr auto auto; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 12px; background: #f6fbfa; border: 1px solid #e4f0ee;
+      cursor: pointer; transition: 0.15s;
+    }
+    .lb-item:hover { background: #eaf6f3; border-color: #a7dfd2; transform: translateY(-1px); }
+    .lb-rank {
+      width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+      font-size: 12px; font-weight: 800;
+    }
+    .rank-1 { background: #fef3c7; color: #b45309; }
+    .rank-2 { background: #e2e8f0; color: #334155; }
+    .rank-3 { background: #ffedd5; color: #c2410c; }
+    .rank-other { background: #e7f3f1; color: #3d6368; }
+    .lb-name { font-size: 12px; font-weight: 800; color: #0f2f35; }
+    .lb-pic { font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
+
+    /* TKU quick selector pills */
+    .tku-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tku-chip {
+      border: 1px solid #d3e5e2; background: #fff; color: #24494f;
+      padding: 6px 11px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; transition: 0.15s;
+    }
+    .tku-chip:hover { border-color: #10b981; color: #059669; }
+    .tku-chip.active { background: #0d9488; color: #fff; border-color: #0d9488; box-shadow: 0 4px 12px rgba(13,148,136,0.28); }
+
+    /* Weekly eval table */
+    .eval-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .eval-table th {
+      text-align: left; padding: 9px 10px; font-size: 10.5px; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--text-muted); background: #f4f9f8;
+      border-bottom: 1px solid var(--border);
+    }
+    .eval-table th.num, .eval-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .eval-table td { padding: 9px 10px; border-bottom: 1px solid #eef5f4; vertical-align: middle; }
+    .eval-table tr:hover td { background: #f8fcfb; }
+    .spark-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 20px; }
+    .spark-bar { width: 5px; border-radius: 2px; background: #14b8a6; }
+    .tag-streak {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      background: #fee2e2; color: #b91c1c; font-size: 10px; font-weight: 800;
+    }
+    .tag-status {
+      display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800;
+    }
+
+    /* Tooltip */
+    .chart-wrap { position: relative; width: 100%; }
+    .tooltip {
+      position: absolute; pointer-events: none; z-index: 20;
+      background: #0d3847; color: #fff; padding: 8px 11px; border-radius: 10px;
+      font-size: 11px; line-height: 1.4; box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+      display: none; white-space: nowrap;
+    }
+
+    @media (max-width: 1120px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .mid-grid, .bot-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      body { padding: 8px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand">
+          <div class="brand-icon">YJ</div>
+          <div>
+            <div class="brand-title">Yakult Jember<br>Dashboard</div>
+            <div class="brand-sub">Konsep Preview • Data Asli</div>
+          </div>
+        </div>
+
+        <div class="nav-label">Menu Konsep</div>
+        <div class="nav-list">
+          <button class="nav-btn active" data-view="admin" onclick="setView('admin')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+            <span>Dashboard Admin</span>
+          </button>
+          <button class="nav-btn" data-view="tku" onclick="setView('tku')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Dashboard TKU</span>
+          </button>
+          <button class="nav-btn" data-view="weekly" onclick="setView('weekly')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <span>Evaluasi Mingguan</span>
+          </button>
+        </div>
+
+        <div class="nav-label" style="margin-top:10px;">Filter Rayon</div>
+        <div class="sidebar-filter">
+          <div class="filter-pills">
+            <button class="pill-btn active" data-rayon="0" onclick="setRayon(0)">Semua</button>
+            <button class="pill-btn" data-rayon="1" onclick="setRayon(1)">Rayon 1</button>
+            <button class="pill-btn" data-rayon="2" onclick="setRayon(2)">Rayon 2</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Matrix Selector (seperti di contoh Excel Dashboard) -->
+      <div class="matrix-box">
+        <div style="font-size:10px;font-weight:700;color:#8cc8c2;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px;">Periode &amp; Minggu</div>
+        <div class="matrix-years">
+          <button class="m-cell muted">2024</button>
+          <button class="m-cell muted">2025</button>
+          <button class="m-cell active-year">2026</button>
+        </div>
+        <div class="matrix-months" style="margin-bottom:8px;">
+          <button class="m-cell muted">JUL</button>
+          <button class="m-cell muted">AGU</button>
+          <button class="m-cell active-month">SEP</button>
+        </div>
+        <div style="font-size:9.5px;font-weight:700;color:#8cc8c2;margin-bottom:4px;">Sorot Minggu di Grafik:</div>
+        <div class="matrix-months">
+          <button class="m-cell active-week" data-wk="0" onclick="setWeekFocus(0)">ALL</button>
+          <button class="m-cell" data-wk="1" onclick="setWeekFocus(1)">M1</button>
+          <button class="m-cell" data-wk="2" onclick="setWeekFocus(2)">M2</button>
+          <button class="m-cell" data-wk="3" onclick="setWeekFocus(3)">M3</button>
+          <button class="m-cell" data-wk="4" onclick="setWeekFocus(4)">M4</button>
+          <button class="m-cell" data-wk="5" onclick="setWeekFocus(5)">M5</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main" id="mainRoot"></main>
+  </div>
+
+  <script>
+    const REAL_DATA = {"period":"September 2026","updateDay":30,"pembagi":30,"cabangTotal":{"yo":776960,"om":81370,"os":98495,"yt":43035,"akmPjl":999860,"rata2":33329,"targetHarian":33420,"targetBulanLalu":32386,"targetTahunLalu":33416,"vsTgPct":0.9972671055256332,"vsLmPct":1.029107227402787,"vsLyPct":0.9973864815258159,"akmBb":55295,"pctBb":0.05240462301747137,"akmPdm":1055155,"jwp":2920,"syl":342,"absen":18,"frek":66,"area":103,"yl":97,"cover":0.941747572815534,"l250":9,"l300":25,"pctL250":0.09278350515463918},"weeks":[{"start":1,"end":5},{"start":6,"end":12},{"start":13,"end":19},{"start":20,"end":26},{"start":27,"end":31}],"dailyBranch":[{"d":1,"sold":45015,"bb":2337,"pdm":47352},{"d":2,"sold":36150,"bb":1943,"pdm":38093},{"d":3,"sold":34680,"bb":2335,"pdm":37015},{"d":4,"sold":32955,"bb":1939,"pdm":34894},{"d":5,"sold":33130,"bb":2334,"pdm":35464},{"d":6,"sold":0,"bb":0,"pdm":0},{"d":7,"sold":56645,"bb":1938,"pdm":58583},{"d":8,"sold":44885,"bb":2333,"pdm":47218},{"d":9,"sold":32930,"bb":1938,"pdm":34868},{"d":10,"sold":32835,"bb":2331,"pdm":35166},{"d":11,"sold":35750,"bb":1934,"pdm":37684},{"d":12,"sold":32605,"bb":2328,"pdm":34933},{"d":13,"sold":0,"bb":0,"pdm":0},{"d":14,"sold":51765,"bb":1930,"pdm":53695},{"d":15,"sold":42155,"bb":2324,"pdm":44479},{"d":16,"sold":32270,"bb":1928,"pdm":34198},{"d":17,"sold":34695,"bb":2321,"pdm":37016},{"d":18,"sold":32930,"bb":1926,"pdm":34856},{"d":19,"sold":31170,"bb":2319,"pdm":33489},{"d":20,"sold":0,"bb":0,"pdm":0},{"d":21,"sold":55510,"bb":1925,"pdm":57435},{"d":22,"sold":41490,"bb":2318,"pdm":43808},{"d":23,"sold":36115,"bb":1922,"pdm":38037},{"d":24,"sold":32160,"bb":2314,"pdm":34474},{"d":25,"sold":31395,"bb":1920,"pdm":33315},{"d":26,"sold":30545,"bb":2313,"pdm":32858},{"d":27,"sold":0,"bb":0,"pdm":0},{"d":28,"sold":53375,"bb":1919,"pdm":55294},{"d":29,"sold":42275,"bb":2310,"pdm":44585},{"d":30,"sold":34430,"bb":1916,"pdm":36346}],"rows":[{"idx":0,"id":1,"nama":"JEMBER 1","rayon":1,"pic":"Bpk. Hendra S.","yo":66750,"om":8605,"os":9665,"yt":6075,"akmPjl":91095,"rata2":3037,"targetHarian":3430,"targetBl":3237,"targetTy":3298,"vsTgPct":0.8852769679300292,"vsLmPct":0.9380599320358356,"vsLyPct":0.9207095209217707,"akmBb":9755,"pctBb":0.09672781358453149,"akmPdm":100850,"jwp":330,"syl":276,"absen":7,"frek":31,"area":12,"yl":11,"cover":0.9166666666666666,"l250":2,"l300":5,"pctL250":0.18181818181818182,"skorTotal":80.73468480839905,"rank":9,"ewpPct":90.6,"dailySold":[2840,3095,3195,2870,3095,0,5165,3970,2985,2995,4290,3830,0,5390,3090,2715,3070,3310,3265,0,5535,3155,2815,2375,2635,2390,0,5460,3275,4285]},{"idx":1,"id":2,"nama":"JEMBER 2","rayon":1,"pic":"Ibu Siti Rohmah","yo":64515,"om":10045,"os":11610,"yt":6745,"akmPjl":92915,"rata2":3097,"targetHarian":3605,"targetBl":3463,"targetTy":3039,"vsTgPct":0.8591308368007397,"vsLmPct":0.8943594186158437,"vsLyPct":1.0191400680048261,"akmBb":10355,"pctBb":0.10027113392079016,"akmPdm":103270,"jwp":339,"syl":274,"absen":2,"frek":11,"area":12,"yl":11,"cover":0.9166666666666666,"l250":0,"l300":3,"pctL250":0,"skorTotal":88.44232755861864,"rank":7,"ewpPct":96.8,"dailySold":[3730,3135,3510,3205,3025,0,5725,3140,3345,3075,2900,3130,0,5270,3580,3250,3055,3310,3220,0,5385,3690,3090,3075,2930,3440,0,5640,2945,3115]},{"idx":2,"id":3,"nama":"TAWANGALUN","rayon":1,"pic":"Bpk. Agus Santoso","yo":71970,"om":13045,"os":16130,"yt":5565,"akmPjl":106710,"rata2":3557,"targetHarian":3425,"targetBl":3317,"targetTy":3701,"vsTgPct":1.0385401459854016,"vsLmPct":1.072354537232439,"vsLyPct":0.961091596865712,"akmBb":13605,"pctBb":0.1130781698042638,"akmPdm":120315,"jwp":330,"syl":323,"absen":2,"frek":4,"area":11,"yl":11,"cover":1,"l250":0,"l300":3,"pctL250":0,"skorTotal":91.21260758034306,"rank":6,"ewpPct":98.8,"dailySold":[3780,3775,3950,3630,3790,0,7315,4710,3810,3470,3310,3575,0,5255,3690,3825,3740,3775,3235,0,5595,3475,3845,3945,4030,3730,0,5700,3690,4065]},{"idx":3,"id":4,"nama":"DP JEMBER 1","rayon":1,"pic":"Bpk. Bambang P.","yo":105310,"om":7885,"os":9160,"yt":5130,"akmPjl":127485,"rata2":4250,"targetHarian":4490,"targetBl":4694,"targetTy":4233,"vsTgPct":0.9464365256124722,"vsLmPct":0.9053046442266723,"vsLyPct":1.0038979447200567,"akmBb":5935,"pctBb":0.04448358566931494,"akmPdm":133420,"jwp":300,"syl":424,"absen":0,"frek":0,"area":10,"yl":10,"cover":1,"l250":0,"l300":0,"pctL250":0,"skorTotal":98.18103570286232,"rank":3,"ewpPct":100,"dailySold":[0,11245,0,8400,0,0,13155,0,7810,0,10585,0,0,11575,0,8240,0,7705,0,0,12605,0,7385,0,7855,0,0,13425,0,7500]},{"idx":4,"id":5,"nama":"DP JEMBER 4","rayon":1,"pic":"Ibu Nurul Aini","yo":55745,"om":3580,"os":4635,"yt":2030,"akmPjl":65990,"rata2":2200,"targetHarian":1985,"targetBl":1806,"targetTy":2152,"vsTgPct":1.1081444164567589,"vsLmPct":1.2179771133259505,"vsLyPct":1.0221499380421313,"akmBb":11060,"pctBb":0.14354315379623622,"akmPdm":77050,"jwp":210,"syl":314,"absen":0,"frek":0,"area":7,"yl":7,"cover":1,"l250":2,"l300":2,"pctL250":0.2857142857142857,"skorTotal":92.2389250570799,"rank":5,"ewpPct":100,"dailySold":[5580,0,4200,0,3175,0,0,8595,0,5300,0,4400,0,0,5505,0,4725,0,3710,0,0,5530,0,4570,0,4495,0,0,6205,0]},{"idx":5,"id":6,"nama":"PELITA","rayon":2,"pic":"Bpk. Eko Prasetyo","yo":87870,"om":8655,"os":9800,"yt":6050,"akmPjl":112375,"rata2":3746,"targetHarian":4000,"targetBl":3827,"targetTy":3849,"vsTgPct":0.9364583333333334,"vsLmPct":0.9787910460761258,"vsLyPct":0.9731965012557374,"akmBb":2400,"pctBb":0.020910477020257025,"akmPdm":114775,"jwp":332,"syl":338,"absen":3,"frek":4,"area":12,"yl":11,"cover":0.9166666666666666,"l250":0,"l300":4,"pctL250":0,"skorTotal":92.55895807054749,"rank":4,"ewpPct":98.8,"dailySold":[5860,3760,4405,3760,4125,0,6320,4200,3950,3645,3520,3850,0,6935,4030,3925,4065,3695,4130,0,7000,3825,3710,3630,3230,2755,0,6600,3690,3760]},{"idx":6,"id":7,"nama":"DAWUHAN","rayon":2,"pic":"Bpk. Ahmad Fauzi","yo":60390,"om":6085,"os":7775,"yt":3085,"akmPjl":77335,"rata2":2578,"targetHarian":2790,"targetBl":2699,"targetTy":3021,"vsTgPct":0.9239545997610514,"vsLmPct":0.9551068296900087,"vsLyPct":0.8533046452609512,"akmBb":2025,"pctBb":0.02551663306451613,"akmPdm":79360,"jwp":270,"syl":286,"absen":2,"frek":5,"area":11,"yl":9,"cover":0.8181818181818182,"l250":2,"l300":3,"pctL250":0.2222222222222222,"skorTotal":77.24529849722782,"rank":10,"ewpPct":98.1,"dailySold":[2515,2415,2395,3010,2660,0,4740,2610,2565,2640,2465,2565,0,4360,2590,2435,2680,2800,2615,0,4580,2735,3155,2740,2810,2505,0,4500,3020,3230]},{"idx":7,"id":8,"nama":"KALISAT","rayon":2,"pic":"Ibu Dewi Lestari","yo":114915,"om":11340,"os":15170,"yt":4155,"akmPjl":145580,"rata2":4853,"targetHarian":4270,"targetBl":4146,"targetTy":4275,"vsTgPct":1.136455893832943,"vsLmPct":1.1704454092297798,"vsLyPct":1.1351267056530214,"akmBb":160,"pctBb":0.0010978454782489364,"akmPdm":145740,"jwp":269,"syl":541,"absen":0,"frek":0,"area":10,"yl":9,"cover":0.9,"l250":0,"l300":0,"pctL250":0,"skorTotal":106.75830610957247,"rank":1,"ewpPct":100,"dailySold":[6525,4925,5840,4715,5180,0,8170,5135,4725,4575,4620,4360,0,7800,6780,4690,5110,4710,5025,0,8740,6890,6660,4570,4355,4065,0,7985,5260,4170]},{"idx":8,"id":9,"nama":"DP JEMBER 2","rayon":2,"pic":"Ibu Sri Wahyuni","yo":100505,"om":9465,"os":10720,"yt":3225,"akmPjl":123915,"rata2":4131,"targetHarian":3650,"targetBl":3315,"targetTy":3867,"vsTgPct":1.1316438356164384,"vsLmPct":1.246003016591252,"vsLyPct":1.0681406775277993,"akmBb":0,"pctBb":0,"akmPdm":123915,"jwp":300,"syl":413,"absen":0,"frek":0,"area":10,"yl":10,"cover":1,"l250":0,"l300":1,"pctL250":0,"skorTotal":104.70682753994971,"rank":2,"ewpPct":100,"dailySold":[14185,0,7185,0,8080,0,0,12525,0,7135,0,6895,0,0,12890,0,8250,0,5970,0,0,12190,0,7255,0,7165,0,0,14190,0]},{"idx":9,"id":10,"nama":"DP JEMBER 3","rayon":2,"pic":"Bpk. Arif Wibowo","yo":48990,"om":2665,"os":3830,"yt":975,"akmPjl":56460,"rata2":1882,"targetHarian":1775,"targetBl":1882,"targetTy":1981,"vsTgPct":1.0602816901408452,"vsLmPct":1,"vsLyPct":0.95002523977789,"akmBb":0,"pctBb":0,"akmPdm":56460,"jwp":240,"syl":235,"absen":2,"frek":11,"area":8,"yl":8,"cover":1,"l250":3,"l300":4,"pctL250":0.375,"skorTotal":83.4133117830398,"rank":8,"ewpPct":95.4,"dailySold":[0,3800,0,3365,0,0,6055,0,3740,0,4060,0,0,5180,0,3190,0,3625,0,0,6070,0,5455,0,3550,0,0,4065,0,4305]}],"peCabang":{"trend":[36386,33664,32141,32459,32520],"week":{"cur":130080,"prev":133115,"diff":-3035,"pct":0.9772,"bbPctCur":0.0451,"sylNow":342,"sylPrev":347,"l250Cur":9}},"peUnits":[{"idx":0,"name":"JEMBER 1","rayon":1,"streak":2,"status":"berat","pctToDate":0.885,"gapToDate":-11805,"cur":13020,"prev":11505,"diff":1515,"pct":1.132,"bbPctCur":0.0793,"sylNow":276,"trend":[3019,3319,2977,2701,3255],"summary":"Naik 13,2%: YO naik 1.435 btl (92% dari total).","tone":"naik"},{"idx":1,"name":"JEMBER 2","rayon":1,"streak":1,"status":"berat","pctToDate":0.859,"gapToDate":-15235,"cur":11700,"prev":12165,"diff":-465,"pct":0.962,"bbPctCur":0.0922,"sylNow":274,"trend":[3321,3045,3098,3087,2925],"summary":"Turun 3,8%: YO turun 295 btl (63% dari total).","tone":"turun"},{"idx":2,"name":"TAWANGALUN","rayon":1,"streak":0,"status":"tercapai","pctToDate":1.039,"gapToDate":3960,"cur":13455,"prev":12915,"diff":540,"pct":1.042,"bbPctCur":0.1043,"sylNow":323,"trend":[3785,3741,3360,3517,3364],"summary":"Naik 4,2%: Naik merata di semua varian.","tone":"naik"},{"idx":3,"name":"DP JEMBER 1","rayon":1,"streak":0,"status":"berat","pctToDate":0.946,"gapToDate":-7215,"cur":20925,"prev":19990,"diff":935,"pct":1.047,"bbPctCur":0.0417,"sylNow":424,"trend":[3929,4507,3931,3978,5231],"summary":"Naik 4,7%: YO naik 875 btl (91% dari total).","tone":"naik"},{"idx":4,"name":"DP JEMBER 4","rayon":1,"streak":0,"status":"tercapai","pctToDate":1.108,"gapToDate":6440,"cur":6205,"prev":5530,"diff":675,"pct":1.122,"bbPctCur":0.1202,"sylNow":314,"trend":[2591,2614,1991,2085,1551],"summary":"Naik 12,2%: BB turun dari 13,3% ke 12,0%; YO naik 400 btl.","tone":"naik"},{"idx":5,"name":"PELITA","rayon":2,"streak":1,"status":"berat","pctToDate":0.936,"gapToDate":-7625,"cur":14050,"prev":14535,"diff":-485,"pct":0.967,"bbPctCur":0.0190,"sylNow":338,"trend":[4382,3641,3826,3450,3513],"summary":"Turun 3,3%: YO turun 340 btl (63% dari total).","tone":"turun"},{"idx":6,"name":"DAWUHAN","rayon":2,"streak":0,"status":"berat","pctToDate":0.924,"gapToDate":-6365,"cur":10750,"prev":10470,"diff":280,"pct":1.027,"bbPctCur":0.0208,"sylNow":286,"trend":[2599,2512,2497,2646,2688],"summary":"Stabil (+2,7% vs minggu lalu).","tone":"stabil"},{"idx":7,"name":"KALISAT","rayon":2,"streak":0,"status":"tercapai","pctToDate":1.136,"gapToDate":17480,"cur":17415,"prev":22290,"diff":-4875,"pct":0.781,"bbPctCur":0.0006,"sylNow":541,"trend":[5437,4512,4874,5040,4354],"summary":"Turun 21,9%: YO turun 4.600 btl (94% dari total).","tone":"turun"},{"idx":8,"name":"DP JEMBER 2","rayon":2,"streak":1,"status":"tercapai","pctToDate":1.132,"gapToDate":14415,"cur":14190,"prev":12190,"diff":2000,"pct":1.164,"bbPctCur":0,"sylNow":413,"trend":[5890,3794,3873,3801,3548],"summary":"Naik 16,4%: YO naik 2.040 btl (93% dari total).","tone":"naik"},{"idx":9,"name":"DP JEMBER 3","rayon":2,"streak":0,"status":"tercapai","pctToDate":1.060,"gapToDate":3210,"cur":8370,"prev":11525,"diff":-3155,"pct":0.726,"bbPctCur":0,"sylNow":235,"trend":[1433,1979,1714,2154,2093],"summary":"Turun 27,4%: YO turun 2.075 btl (66% dari total).","tone":"turun"}]};
+
+    const state = { view: 'admin', rayon: 0, tkuIdx: 3, weekFocus: 0 };
+
+    const fmtNum = n => Math.floor((n || 0) + 1e-9).toLocaleString('id-ID');
+    const fmtPct = x => (Math.floor(((x || 0) * 1000) + 1e-9) / 10).toFixed(1).replace('.', ',') + '%';
+    const fmtSigned = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtNum(Math.abs(n));
+
+    // Aturan warna s/YL: <255 merah, 255-259 kuning, >=260 hijau
+    function sylPillClass(v) {
+      const n = Math.floor((v || 0) + 1e-9);
+      if (n < 255) return 'syl-red';
+      if (n < 260) return 'syl-amber';
+      return 'syl-green';
+    }
+    function sylTextClass(v) {
+      const n = Math.floor((v || 0) + 1e-9);
+      if (n < 255) return 'syl-text-red';
+      if (n < 260) return 'syl-text-amber';
+      return 'syl-text-green';
+    }
+    function sylLabel(v) {
+      const n = Math.floor((v || 0) + 1e-9);
+      if (n < 255) return 'Merah (<255)';
+      if (n < 260) return 'Kuning (255–259)';
+      return 'Hijau (≥260)';
+    }
+    function bbColor(pct) {
+      const p = pct * 100;
+      if (p < 5) return '#059669';
+      if (p < 10) return '#d97706';
+      return '#dc2626';
+    }
+
+    function setView(v) {
+      state.view = v;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+      render();
+    }
+    function setRayon(r) {
+      state.rayon = r;
+      document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.rayon) === r));
+      render();
+    }
+    function setTku(idx) {
+      state.tkuIdx = Number(idx);
+      state.view = 'tku';
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === 'tku'));
+      render();
+    }
+    function setWeekFocus(w) {
+      state.weekFocus = w;
+      document.querySelectorAll('[data-wk]').forEach(b => b.classList.toggle('active-week', Number(b.dataset.wk) === w));
+      render();
+    }
+
+    function filteredRows() {
+      return state.rayon === 0 ? REAL_DATA.rows : REAL_DATA.rows.filter(r => r.rayon === state.rayon);
+    }
+
+    function aggRows(rows) {
+      const akmPjl = rows.reduce((a, r) => a + r.akmPjl, 0);
+      const yo = rows.reduce((a, r) => a + r.yo, 0);
+      const om = rows.reduce((a, r) => a + r.om, 0);
+      const os = rows.reduce((a, r) => a + r.os, 0);
+      const yt = rows.reduce((a, r) => a + r.yt, 0);
+      const targetHarian = rows.reduce((a, r) => a + r.targetHarian, 0);
+      const targetBl = rows.reduce((a, r) => a + r.targetBl, 0);
+      const targetTy = rows.reduce((a, r) => a + r.targetTy, 0);
+      const akmBb = rows.reduce((a, r) => a + r.akmBb, 0);
+      const akmPdm = rows.reduce((a, r) => a + r.akmPdm, 0);
+      const jwp = rows.reduce((a, r) => a + r.jwp, 0);
+      const absen = rows.reduce((a, r) => a + r.absen, 0);
+      const frek = rows.reduce((a, r) => a + r.frek, 0);
+      const area = rows.reduce((a, r) => a + r.area, 0);
+      const yl = rows.reduce((a, r) => a + r.yl, 0);
+      const l250 = rows.reduce((a, r) => a + r.l250, 0);
+      const l300 = rows.reduce((a, r) => a + r.l300, 0);
+      const rata2 = Math.round(akmPjl / REAL_DATA.pembagi);
+      return {
+        yo, om, os, yt, akmPjl, rata2, targetHarian,
+        vsTgPct: targetHarian > 0 ? rata2 / targetHarian : 0,
+        vsLmPct: targetBl > 0 ? rata2 / targetBl : 0,
+        vsLyPct: targetTy > 0 ? rata2 / targetTy : 0,
+        akmBb, pctBb: (akmPjl + akmBb) > 0 ? akmBb / (akmPjl + akmBb) : 0,
+        akmPdm, jwp, syl: jwp > 0 ? Math.floor(akmPjl / jwp) : 0,
+        absen, frek, area, yl, cover: area > 0 ? yl / area : 0, l250, l300,
+        ewpPct: jwp > 0 ? ((jwp - frek) / jwp) * 100 : 100
+      };
+    }
+
+    // Smooth SVG cubic spline path builder
+    function splinePath(pts) {
+      if (!pts.length) return '';
+      if (pts.length === 1) return `M ${pts[0][0]} ${pts[0][1]}`;
+      let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[i + 1];
+        const cx = ((x0 + x1) / 2).toFixed(1);
+        d += ` C ${cx} ${y0.toFixed(1)}, ${cx} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    // Combo Bar + Area Spline Chart (model persis "Visitors & Buyers" di screenshot)
+    function buildComboChart(series, targetVal, labels, idPrefix) {
+      const W = 740, H = 235, padL = 48, padR = 14, padT = 18, padB = 28;
+      const cw = W - padL - padR, ch = H - padT - padB;
+      const maxV = Math.max(targetVal * 1.15, ...series, 100) * 1.08;
+      const step = cw / series.length;
+      const barW = Math.max(8, Math.min(26, step * 0.56));
+
+      const wkRange = state.weekFocus > 0 ? REAL_DATA.weeks[state.weekFocus - 1] : null;
+      const pts = [];
+      let barsSvg = '';
+      let xLabels = '';
+
+      series.forEach((val, idx) => {
+        const dayNum = idx + 1;
+        const xCenter = padL + step * idx + step / 2;
+        const h = (val / maxV) * ch;
+        const y = padT + ch - h;
+        const isSun = val === 0 && series.length === 30;
+        const inWeek = !wkRange || (series.length !== 30) || (dayNum >= wkRange.start && dayNum <= wkRange.end);
+        const isPeak = val >= targetVal * 1.25;
+        const fill = isSun ? '#e2ecea' : !inWeek ? '#d6e5e3' : isPeak ? '#0ea5e9' : (val >= targetVal ? '#10b981' : '#94b8b5');
+        barsSvg += `<rect class="cb-bar" data-idx="${idx}" x="${(xCenter - barW/2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(isSun ? 3 : 2, h).toFixed(1)}" rx="5" fill="${fill}" opacity="${inWeek ? 0.88 : 0.45}"/>`;
+        if (!isSun) pts.push([xCenter, y]);
+        if (series.length <= 10 || dayNum === 1 || dayNum % 5 === 0 || dayNum === series.length) {
+          xLabels += `<text x="${xCenter.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="#6b8488" font-weight="600">${labels[idx]}</text>`;
+        }
+      });
+
+      // Grid lines
+      let gridSvg = '';
+      for (let g = 0; g <= 4; g++) {
+        const gy = padT + (ch / 4) * g;
+        const gv = Math.round(maxV * (1 - g / 4));
+        gridSvg += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="#e9f2f0" stroke-width="1"/>`;
+        gridSvg += `<text x="${padL - 7}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#7c969a" font-weight="600">${gv >= 1000 ? (gv/1000).toFixed(0)+'k' : gv}</text>`;
+      }
+
+      // Target dashed line
+      const ty = padT + ch - (targetVal / maxV) * ch;
+      const targetSvg = targetVal > 0
+        ? `<line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="5 4"/>
+           <rect x="${W - padR - 86}" y="${(ty - 17).toFixed(1)}" width="84" height="16" rx="6" fill="#0d9488"/>
+           <text x="${W - padR - 44}" y="${(ty - 6).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#fff" font-weight="700">Tgt ${fmtNum(targetVal)}</text>`
+        : '';
+
+      const lineD = splinePath(pts);
+      const areaD = pts.length > 1
+        ? `${lineD} L ${pts[pts.length - 1][0].toFixed(1)} ${(padT + ch).toFixed(1)} L ${pts[0][0].toFixed(1)} ${(padT + ch).toFixed(1)} Z`
+        : '';
+
+      const dotsSvg = pts.map(([px, py]) =>
+        `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="#fff" stroke="#ea580c" stroke-width="2"/>`
+      ).join('');
+
+      return `
+        <div class="chart-wrap">
+          <div class="tooltip" id="${idPrefix}-tip"></div>
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" id="${idPrefix}-svg">
+            <defs>
+              <linearGradient id="${idPrefix}-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f97316" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#f97316" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
+            ${gridSvg}
+            ${areaD ? `<path d="${areaD}" fill="url(#${idPrefix}-area)"/>` : ''}
+            ${barsSvg}
+            ${lineD ? `<path d="${lineD}" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linecap="round"/>` : ''}
+            ${dotsSvg}
+            ${targetSvg}
+            ${xLabels}
+          </svg>
+        </div>
+      `;
+    }
+
+    // Donut Chart (model persis "Conversion / Buyers" di screenshot)
+    function buildDonut(segments, centerTop, centerBottom) {
+      const total = segments.reduce((a, s) => a + s.val, 0) || 1;
+      const r = 64, cx = 90, cy = 90, C = 2 * Math.PI * r;
+      let offset = 0;
+      const arcs = segments.map(s => {
+        const frac = s.val / total;
+        const len = Math.max(0, frac * C - 3);
+        const arc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="22" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-offset).toFixed(1)}" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})"/>`;
+        offset += frac * C;
+        return arc;
+      }).join('');
+
+      const legend = segments.map(s => {
+        const p = ((s.val / total) * 100).toFixed(1).replace('.', ',');
+        return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;padding:4px 0;border-bottom:1px dashed #ebf2f1;">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#17393f;">
+            <span style="width:9px;height:9px;border-radius:3px;background:${s.color};display:inline-block;"></span>${s.label}
+          </span>
+          <span style="font-weight:800;font-variant-numeric:tabular-nums;color:#0f2f35;">${fmtNum(s.val)} <span style="color:#69858a;font-weight:600;">(${p}%)</span></span>
+        </div>`;
+      }).join('');
+
+      return `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;flex:1;justify-content:center;">
+          <svg viewBox="0 0 180 180" style="width:162px;height:162px;">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#eef5f4" stroke-width="22"/>
+            ${arcs}
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="18" font-weight="800" fill="#0f2f35">${centerTop}</text>
+            <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#5b757a">${centerBottom}</text>
+          </svg>
+          <div style="width:100%;">${legend}</div>
+        </div>
+      `;
+    }
+
+    // Radar Spider Chart (5 sumbu, model persis "Funding Sources by Tasks" di screenshot)
+    function buildRadar(axes, primaryVals, secondaryVals) {
+      const cx = 130, cy = 112, maxR = 76;
+      const n = axes.length;
+      const pt = (i, pct) => {
+        const ang = (-Math.PI / 2) + (2 * Math.PI * i) / n;
+        const rr = (Math.max(0, Math.min(100, pct)) / 100) * maxR;
+        return [cx + rr * Math.cos(ang), cy + rr * Math.sin(ang)];
+      };
+      let rings = '';
+      [25, 50, 75, 100].forEach(lv => {
+        const poly = axes.map((_, i) => pt(i, lv).map(x => x.toFixed(1)).join(',')).join(' ');
+        rings += `<polygon points="${poly}" fill="none" stroke="#dfecea" stroke-width="1"/>`;
+      });
+      let spokes = '';
+      axes.forEach((ax, i) => {
+        const [ex, ey] = pt(i, 100);
+        const [lx, ly] = pt(i, 122);
+        spokes += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#dfecea" stroke-width="1"/>`;
+        spokes += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#3e5c61">${ax}</text>`;
+      });
+
+      const poly1 = primaryVals.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ');
+      const poly2 = secondaryVals ? secondaryVals.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ') : '';
+      const dots1 = primaryVals.map((v, i) => {
+        const [dx, dy] = pt(i, v);
+        return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="3.5" fill="#10b981" stroke="#fff" stroke-width="1.5"/>`;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 260 220" style="width:100%;max-width:255px;height:auto;margin:0 auto;display:block;">
+          ${rings}${spokes}
+          ${poly2 ? `<polygon points="${poly2}" fill="rgba(79,107,237,0.14)" stroke="#4f6bed" stroke-width="1.8" stroke-dasharray="4 3"/>` : ''}
+          <polygon points="${poly1}" fill="rgba(16,185,129,0.26)" stroke="#0d9488" stroke-width="2.2"/>
+          ${dots1}
+        </svg>
+      `;
+    }
+
+    function attachChartTooltip(svgId, tipId, series, labels, extraFn) {
+      const svg = document.getElementById(svgId);
+      const tip = document.getElementById(tipId);
+      if (!svg || !tip) return;
+      svg.querySelectorAll('.cb-bar').forEach(el => {
+        el.addEventListener('mouseenter', e => {
+          const idx = Number(el.getAttribute('data-idx'));
+          tip.innerHTML = extraFn(idx, series[idx], labels[idx]);
+          tip.style.display = 'block';
+        });
+        el.addEventListener('mousemove', e => {
+          const rect = svg.parentElement.getBoundingClientRect();
+          tip.style.left = Math.min(rect.width - 150, Math.max(8, e.clientX - rect.left + 12)) + 'px';
+          tip.style.top = Math.max(4, e.clientY - rect.top - 48) + 'px';
+        });
+        el.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+      });
+    }
+
+    function renderAdmin() {
+      const rows = filteredRows();
+      const agg = aggRows(rows);
+      const scopeName = state.rayon === 0 ? 'Cabang Jember (10 TKU)' : `Rayon ${state.rayon} (${rows.length} TKU)`;
+
+      // Daily series summed for filtered rows
+      const dailySeries = Array.from({ length: 30 }, (_, dIdx) =>
+        rows.reduce((sum, r) => sum + (r.dailySold[dIdx] || 0), 0)
+      );
+      const labels = Array.from({ length: 30 }, (_, i) => String(i + 1));
+
+      const sortedByRank = [...rows].sort((a, b) => a.rank - b.rank);
+      const sortedByTarget = [...rows].sort((a, b) => b.vsTgPct - a.vsTgPct);
+
+      const radarAxes = ['Target', 'S/YL', 'Cover', 'Mutu BB', 'EWP'];
+      const radarVals = [
+        Math.min(100, agg.vsTgPct * 92),
+        Math.min(100, (agg.syl / 350) * 100),
+        Math.min(100, agg.cover * 100),
+        Math.max(10, 100 - agg.pctBb * 500),
+        Math.min(100, agg.ewpPct)
+      ];
+
+      document.getElementById('mainRoot').innerHTML = `
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Dashboard Admin — ${scopeName}</div>
+            <div class="topbar-sub">Periode ${REAL_DATA.period} • Pembagi ${REAL_DATA.pembagi} hari • Klik TKU pada peringkat untuk buka Dashboard TKU</div>
+          </div>
+          <div class="topbar-controls">
+            <span class="badge-live"><span class="dot-live"></span>Data Asli Spreadsheet</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-grad-emerald">
+            <div class="kpi-label"><span>Total Penjualan Akm</span><span>btl</span></div>
+            <div class="kpi-val">${fmtNum(agg.akmPjl)}</div>
+            <div class="kpi-sub">Rata-rata: <b>${fmtNum(agg.rata2)}</b> btl/hr</div>
+            <svg class="kpi-deco" width="90" height="40" viewBox="0 0 90 40"><path d="M0 34 Q22 10 45 22 T90 6 L90 40 L0 40 Z" fill="#fff"/></svg>
+          </div>
+
+          <div class="kpi-card kpi-grad-teal">
+            <div class="kpi-label"><span>Capaian vs Target</span><span>Tgt ${fmtNum(agg.targetHarian)}/hr</span></div>
+            <div class="kpi-val">${fmtPct(agg.vsTgPct)}</div>
+            <div class="kpi-sub">LM: <b>${fmtPct(agg.vsLmPct)}</b> • LY: <b>${fmtPct(agg.vsLyPct)}</b></div>
+            <svg class="kpi-deco" width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="20" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="95 35"/></svg>
+          </div>
+
+          <div class="kpi-card kpi-grad-indigo">
+            <div class="kpi-label"><span>s/YL &amp; Kondisi</span><span>${agg.yl}/${agg.area} YL</span></div>
+            <div class="kpi-val" style="display:flex;align-items:center;gap:8px;">
+              <span>${fmtNum(agg.syl)}</span>
+              <span class="syl-pill ${sylPillClass(agg.syl)}">${sylLabel(agg.syl)}</span>
+            </div>
+            <div class="kpi-sub">Cover: <b>${fmtPct(agg.cover)}</b> • Absen: ${agg.absen} (${agg.frek}x)</div>
+            <svg class="kpi-deco" width="76" height="36" viewBox="0 0 76 36"><path d="M4 30 C24 30, 30 6, 72 8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+          </div>
+
+          <div class="kpi-card kpi-white">
+            <div class="kpi-label"><span>Mutu Botol (% BB) &amp; PDM</span><span style="color:${bbColor(agg.pctBb)};font-weight:800;">${agg.pctBb < 0.05 ? 'Wajar' : agg.pctBb < 0.1 ? 'Waspada' : 'Tinggi'}</span></div>
+            <div class="kpi-val" style="color:${bbColor(agg.pctBb)};">${fmtPct(agg.pctBb)}</div>
+            <div class="kpi-sub">BB: <b>${fmtNum(agg.akmBb)}</b> • PDM: <b>${fmtNum(agg.akmPdm)}</b></div>
+            <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:${Math.min(100, agg.pctBb*500)}%;background:${bbColor(agg.pctBb)};"></div></div>
+          </div>
+        </div>
+
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Tren Penjualan Harian &amp; Target (${scopeName})</div>
+                <div class="card-meta">Batang = realisasi harian • Garis oranye = alur tren • Putus-putus = target harian</div>
+              </div>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#0ea5e9"></span>Puncak</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>≥Target</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#ea580c"></span>Kurva Tren</span>
+              </div>
+            </div>
+            ${buildComboChart(dailySeries, agg.targetHarian, labels, 'admin-combo')}
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Komposisi Varian</div>
+                <div class="card-meta">Kontribusi YO, OS, OM &amp; YT</div>
+              </div>
+            </div>
+            ${buildDonut([
+              { label: 'YO (Original)', val: agg.yo, color: '#0d9488' },
+              { label: 'OS (Stroberi)', val: agg.os, color: '#f97316' },
+              { label: 'OM (Mangga)', val: agg.om, color: '#0ea5e9' },
+              { label: 'YT (Light)', val: agg.yt, color: '#6366f1' },
+            ], fmtPct(agg.yo / (agg.akmPjl || 1)), 'Porsi YO')}
+          </div>
+        </div>
+
+        <div class="bot-grid">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Capaian Target &amp; Warna s/YL</div>
+              <div class="card-meta">&lt;255 merah • &lt;260 kuning • ≥260 hijau</div>
+            </div>
+            <div class="hbar-list">
+              ${sortedByTarget.map(r => {
+                const w = Math.min(100, (r.vsTgPct / 1.2) * 100);
+                const barCol = r.vsTgPct >= 1 ? '#10b981' : r.vsTgPct >= 0.9 ? '#f59e0b' : '#ef4444';
+                return `
+                  <div class="hbar-row" style="cursor:pointer;" onclick="setTku(${r.idx})" title="Klik untuk lihat Dashboard ${r.nama}">
+                    <div class="hbar-name">${r.nama}</div>
+                    <div class="hbar-track"><div class="hbar-fill" style="width:${w.toFixed(1)}%;background:${barCol};"></div></div>
+                    <div class="hbar-val"><span style="color:${barCol};">${fmtPct(r.vsTgPct)}</span></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Radar Kondisi Operasional</div>
+              <div class="card-meta">Skor kesehatan ${state.rayon === 0 ? 'Cabang' : 'Rayon ' + state.rayon}</div>
+            </div>
+            ${buildRadar(radarAxes, radarVals)}
+            <div style="display:flex;justify-content:space-around;font-size:11px;color:#5b757a;font-weight:700;margin-top:6px;">
+              <span>JWP: ${fmtNum(agg.jwp)}</span>
+              <span>YL&lt;250: <b style="color:#dc2626">${agg.l250}</b></span>
+              <span>YL&lt;300: <b style="color:#d97706">${agg.l300}</b></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Peringkat TKU (Skor &amp; s/YL)</div>
+              <div class="card-meta">Klik baris untuk detail</div>
+            </div>
+            <div class="lb-list" style="max-height:260px;overflow-y:auto;padding-right:2px;">
+              ${sortedByRank.map(r => {
+                const rc = r.rank === 1 ? 'rank-1' : r.rank === 2 ? 'rank-2' : r.rank === 3 ? 'rank-3' : 'rank-other';
+                return `
+                  <div class="lb-item" onclick="setTku(${r.idx})">
+                    <div class="lb-rank ${rc}">#${r.rank}</div>
+                    <div>
+                      <div class="lb-name">${r.nama}</div>
+                      <div class="lb-pic">${r.pic} • R${r.rayon}</div>
+                    </div>
+                    <span class="syl-pill ${sylPillClass(r.syl)}">s/YL ${r.syl}</span>
+                    <div style="text-align:right;">
+                      <div style="font-size:12px;font-weight:800;color:#0f2f35;">${r.skorTotal.toFixed(1).replace('.', ',')} pt</div>
+                      <div style="font-size:10.5px;color:#5b757a;font-weight:600;">${fmtNum(r.akmPjl)}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      attachChartTooltip('admin-combo-svg', 'admin-combo-tip', dailySeries, labels, (idx, val, lbl) => {
+        const bb = rows.reduce((a, r) => a + (REAL_DATA.dailyBranch[idx]?.bb || 0) * (rows.length / 10), 0);
+        return `<b>Tgl ${lbl} Sep 2026</b><br>Penjualan: <b>${fmtNum(val)} btl</b><br>Target/hr: ${fmtNum(agg.targetHarian)} btl`;
+      });
+    }
+
+    function renderTku() {
+      const r = REAL_DATA.rows[state.tkuIdx] || REAL_DATA.rows[0];
+      const pe = REAL_DATA.peUnits[state.tkuIdx];
+      const cab = REAL_DATA.cabangTotal;
+      const labels = Array.from({ length: 30 }, (_, i) => String(i + 1));
+
+      const radarAxes = ['Target', 'S/YL', 'Cover', 'Mutu BB', 'EWP'];
+      const tkuRadar = [
+        Math.min(100, r.vsTgPct * 90),
+        Math.min(100, (r.syl / 420) * 100),
+        Math.min(100, r.cover * 100),
+        Math.max(10, 100 - r.pctBb * 500),
+        Math.min(100, r.ewpPct)
+      ];
+      const cabRadar = [
+        Math.min(100, cab.vsTgPct * 90),
+        Math.min(100, (cab.syl / 420) * 100),
+        Math.min(100, cab.cover * 100),
+        Math.max(10, 100 - cab.pctBb * 500),
+        98
+      ];
+
+      // S-Curve Roadmap M1..M5 SVG
+      const wkPts = pe.trend.map((val, i) => ({ wk: 'M' + (i + 1), val }));
+      const maxWk = Math.max(...pe.trend, r.targetHarian, 1);
+
+      document.getElementById('mainRoot').innerHTML = `
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Dashboard TKU — ${r.nama} <span style="font-size:13px;font-weight:700;color:#0d9488;">(Peringkat #${r.rank})</span></div>
+            <div class="topbar-sub">PIC: ${r.pic} • Rayon ${r.rayon} • ${REAL_DATA.period}</div>
+          </div>
+          <div class="topbar-controls">
+            <select class="tku-select" onchange="setTku(this.value)">
+              ${REAL_DATA.rows.map(x => `<option value="${x.idx}" ${x.idx === r.idx ? 'selected' : ''}>#${x.rank} ${x.nama} (s/YL ${x.syl})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="tku-pills">
+          ${REAL_DATA.rows.map(x => `
+            <button class="tku-chip ${x.idx === r.idx ? 'active' : ''}" onclick="setTku(${x.idx})">
+              ${x.nama} <span class="${x.idx === r.idx ? '' : sylTextClass(x.syl)}" style="margin-left:3px;">${x.syl}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-grad-emerald">
+            <div class="kpi-label"><span>Akumulasi ${r.nama}</span><span>btl</span></div>
+            <div class="kpi-val">${fmtNum(r.akmPjl)}</div>
+            <div class="kpi-sub">Rata-rata: <b>${fmtNum(r.rata2)}</b> btl/hr</div>
+            <svg class="kpi-deco" width="90" height="40" viewBox="0 0 90 40"><path d="M0 32 Q25 8 48 20 T90 8 L90 40 L0 40 Z" fill="#fff"/></svg>
+          </div>
+
+          <div class="kpi-card kpi-grad-teal">
+            <div class="kpi-label"><span>vs Target Harian</span><span>Tgt ${fmtNum(r.targetHarian)}</span></div>
+            <div class="kpi-val">${fmtPct(r.vsTgPct)}</div>
+            <div class="kpi-sub">LM: <b>${fmtPct(r.vsLmPct)}</b> • LY: <b>${fmtPct(r.vsLyPct)}</b></div>
+            <svg class="kpi-deco" width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="20" fill="none" stroke="#fff" stroke-width="6" stroke-dasharray="95 35"/></svg>
+          </div>
+
+          <div class="kpi-card kpi-white" style="border-left:5px solid ${r.syl < 255 ? '#ef4444' : r.syl < 260 ? '#f59e0b' : '#10b981'};">
+            <div class="kpi-label"><span>s/YL Unit Ini</span><span class="syl-pill ${sylPillClass(r.syl)}">${sylLabel(r.syl)}</span></div>
+            <div class="kpi-val ${sylTextClass(r.syl)}">${fmtNum(r.syl)} <span style="font-size:13px;font-weight:600;color:#5b757a;">btl/YL</span></div>
+            <div class="kpi-sub">JWP: <b>${fmtNum(r.jwp)}</b> • Cover: <b>${fmtPct(r.cover)}</b> (${r.yl}/${r.area})</div>
+          </div>
+
+          <div class="kpi-card kpi-white">
+            <div class="kpi-label"><span>Mutu Botol (% BB)</span><span style="color:${bbColor(r.pctBb)};font-weight:800;">BB ${fmtNum(r.akmBb)}</span></div>
+            <div class="kpi-val" style="color:${bbColor(r.pctBb)};">${fmtPct(r.pctBb)}</div>
+            <div class="kpi-sub">PDM: <b>${fmtNum(r.akmPdm)}</b> • Absen: ${r.absen} (${r.frek}x)</div>
+            <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:${Math.min(100, r.pctBb*500)}%;background:${bbColor(r.pctBb)};"></div></div>
+          </div>
+        </div>
+
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Penjualan Harian ${r.nama} (Tgl 1–30 Sep)</div>
+                <div class="card-meta">Perbandingan transaksi harian dengan target harian ${fmtNum(r.targetHarian)} btl</div>
+              </div>
+            </div>
+            ${buildComboChart(r.dailySold, r.targetHarian, labels, 'tku-combo')}
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Komposisi Varian ${r.nama}</div>
+                <div class="card-meta">Total ${fmtNum(r.akmPjl)} botol</div>
+              </div>
+            </div>
+            ${buildDonut([
+              { label: 'YO (Original)', val: r.yo, color: '#0d9488' },
+              { label: 'OS (Stroberi)', val: r.os, color: '#f97316' },
+              { label: 'OM (Mangga)', val: r.om, color: '#0ea5e9' },
+              { label: 'YT (Light)', val: r.yt, color: '#6366f1' },
+            ], fmtPct(r.yo / (r.akmPjl || 1)), 'Porsi YO')}
+          </div>
+        </div>
+
+        <div class="bot-grid">
+          <!-- Kurva Roadmap Mingguan M1..M5 (seperti di screenshot bawah) -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Roadmap Laju Mingguan</div>
+              <div class="card-meta">Rata2/hr M1 → M5</div>
+            </div>
+            <svg viewBox="0 0 320 155" style="width:100%;height:auto;">
+              <path d="M 32 115 C 85 115, 95 45, 160 45 C 225 45, 235 105, 288 38" fill="none" stroke="#e4efed" stroke-width="18" stroke-linecap="round"/>
+              <path d="M 32 115 C 85 115, 95 45, 160 45 C 225 45, 235 105, 288 38" fill="none" stroke="#14b8a6" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>
+              ${[
+                [32, 115, '#ef4444'],
+                [96, 78, '#f59e0b'],
+                [160, 45, '#0ea5e9'],
+                [224, 72, '#6366f1'],
+                [288, 38, '#10b981']
+              ].map(([px, py, col], i) => {
+                const v = wkPts[i]?.val || 0;
+                return `
+                  <circle cx="${px}" cy="${py}" r="14" fill="${col}" stroke="#fff" stroke-width="3"/>
+                  <text x="${px}" y="${py + 4}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">M${i+1}</text>
+                  <text x="${px}" y="${py + (py > 85 ? 27 : -19)}" text-anchor="middle" font-size="10" font-weight="800" fill="#0f2f35">${fmtNum(v)}</text>
+                `;
+              }).join('')}
+            </svg>
+            <div style="font-size:11px;color:#4a676c;background:#f4f9f8;padding:8px 10px;border-radius:10px;font-weight:600;">
+              Analisa terakhir: <b>${pe.summary}</b>
+            </div>
+          </div>
+
+          <!-- Sales Funnel (seperti corong di screenshot bawah) -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Corong Realisasi &amp; Mutu</div>
+              <div class="card-meta">PDM → Penjualan → Target</div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px;flex:1;justify-content:center;">
+              <div style="width:96%;background:linear-gradient(90deg,#059669,#10b981);color:#fff;padding:8px 12px;border-radius:10px;display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;">
+                <span>Akm PDM</span><span>${fmtNum(r.akmPdm)} btl</span>
+              </div>
+              <div style="width:82%;background:linear-gradient(90deg,#0d9488,#14b8a6);color:#fff;padding:8px 12px;border-radius:10px;display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;">
+                <span>Penjualan Bersih</span><span>${fmtNum(r.akmPjl)} btl</span>
+              </div>
+              <div style="width:68%;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#1f2937;padding:8px 12px;border-radius:10px;display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;">
+                <span>vs Target</span><span>${fmtPct(r.vsTgPct)}</span>
+              </div>
+              <div style="width:54%;background:#eaf3f2;color:#0f2f35;padding:7px 10px;border-radius:10px;display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+                <span>Selisih</span><span style="color:${pe.gapToDate >= 0 ? '#059669' : '#dc2626'}">${fmtSigned(pe.gapToDate)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Radar TKU vs Cabang -->
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Kondisi ${r.nama} vs Cabang</div>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>${r.nama}</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#4f6bed"></span>Cabang</span>
+              </div>
+            </div>
+            ${buildRadar(radarAxes, tkuRadar, cabRadar)}
+            <div style="display:flex;justify-content:space-around;font-size:11px;color:#5b757a;font-weight:700;">
+              <span>YL&lt;250: <b style="color:#dc2626">${r.l250}</b></span>
+              <span>YL&lt;300: <b style="color:#d97706">${r.l300}</b></span>
+              <span>Skor: <b style="color:#0d9488">${r.skorTotal.toFixed(1).replace('.', ',')}</b></span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      attachChartTooltip('tku-combo-svg', 'tku-combo-tip', r.dailySold, labels, (idx, val, lbl) =>
+        `<b>${r.nama} • Tgl ${lbl} Sep</b><br>Penjualan: <b>${fmtNum(val)} btl</b><br>Target/hr: ${fmtNum(r.targetHarian)} btl`
+      );
+    }
+
+    function renderWeekly() {
+      const rows = filteredRows();
+      const unitIds = new Set(rows.map(r => r.idx));
+      const peList = REAL_DATA.peUnits.filter(u => unitIds.has(u.idx));
+      const curTot = peList.reduce((a, u) => a + u.cur, 0);
+      const prevTot = peList.reduce((a, u) => a + u.prev, 0);
+      const diffTot = curTot - prevTot;
+      const pctTot = prevTot > 0 ? curTot / prevTot : 1;
+
+      const cabTrend = [0,1,2,3,4].map(wi => {
+        const vals = peList.map(u => u.trend[wi]).filter(x => x !== null);
+        return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0)) : 0;
+      });
+      const targetScope = rows.reduce((a, r) => a + r.targetHarian, 0);
+
+      const nTercapai = peList.filter(u => u.status === 'tercapai' || u.status === 'aman').length;
+      const nBerat = peList.length - nTercapai;
+      const avgSyl = rows.reduce((a, r) => a + r.jwp, 0) > 0
+        ? Math.floor(rows.reduce((a, r) => a + r.akmPjl, 0) / rows.reduce((a, r) => a + r.jwp, 0))
+        : 0;
+
+      document.getElementById('mainRoot').innerHTML = `
+        <div class="topbar">
+          <div>
+            <div class="topbar-title">Evaluasi Mingguan — Minggu 5 (Tgl 28–30 Sep) vs Minggu Lalu</div>
+            <div class="topbar-sub">Perbandingan laju mingguan M1 → M5 &amp; analisa otomatis penyebab naik/turun</div>
+          </div>
+          <div class="topbar-controls">
+            <span class="badge-live"><span class="dot-live"></span>${peList.filter(u => u.diff > 0).length} TKU Naik • ${peList.filter(u => u.diff < 0).length} TKU Turun</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-grad-emerald">
+            <div class="kpi-label"><span>Penjualan Minggu Ini</span><span>Mgg 5 (3 hr)</span></div>
+            <div class="kpi-val">${fmtNum(curTot)}</div>
+            <div class="kpi-sub">vs Mgg Lalu (${fmtNum(prevTot)}): <b>${fmtSigned(diffTot)} (${fmtPct(pctTot)})</b></div>
+          </div>
+
+          <div class="kpi-card kpi-grad-teal">
+            <div class="kpi-label"><span>Laju Rata2 Mgg 5</span><span>Tgt ${fmtNum(targetScope)}/hr</span></div>
+            <div class="kpi-val">${fmtNum(cabTrend[4])}</div>
+            <div class="kpi-sub">M1: ${fmtNum(cabTrend[0])} → M4: ${fmtNum(cabTrend[3])} → M5: <b>${fmtNum(cabTrend[4])}</b></div>
+          </div>
+
+          <div class="kpi-card kpi-white" style="border-left:5px solid ${avgSyl < 255 ? '#ef4444' : avgSyl < 260 ? '#f59e0b' : '#10b981'};">
+            <div class="kpi-label"><span>s/YL Cabang / Scope</span><span class="syl-pill ${sylPillClass(avgSyl)}">${sylLabel(avgSyl)}</span></div>
+            <div class="kpi-val ${sylTextClass(avgSyl)}">${fmtNum(avgSyl)}</div>
+            <div class="kpi-sub">Mgg Lalu: ${REAL_DATA.peCabang.week.sylPrev} • Perubahan: ${avgSyl - REAL_DATA.peCabang.week.sylPrev}</div>
+          </div>
+
+          <div class="kpi-card kpi-white">
+            <div class="kpi-label"><span>% BB Minggu Ini</span><span>YL &lt; 250: ${rows.reduce((a,r)=>a+r.l250,0)} YL</span></div>
+            <div class="kpi-val" style="color:${bbColor(REAL_DATA.peCabang.week.bbPctCur)}">${fmtPct(REAL_DATA.peCabang.week.bbPctCur)}</div>
+            <div class="kpi-sub">Tercapai Target: <b>${nTercapai} TKU</b> • Perlu Dorongan: <b>${nBerat} TKU</b></div>
+          </div>
+        </div>
+
+        <div class="mid-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Tren Rata-Rata Harian per Minggu (M1 → M5)</div>
+                <div class="card-meta">Laju harian rata-rata cabang/rayon di setiap pekan September 2026</div>
+              </div>
+            </div>
+            ${buildComboChart(cabTrend, targetScope, ['Minggu 1', 'Minggu 2', 'Minggu 3', 'Minggu 4', 'Minggu 5'], 'wk-combo')}
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Status Capaian TKU</div>
+                <div class="card-meta">Dari ${peList.length} unit aktif</div>
+              </div>
+            </div>
+            ${buildDonut([
+              { label: 'Target Tercapai (≥100%)', val: nTercapai, color: '#10b981' },
+              { label: 'Perlu Dorongan (<100%)', val: nBerat, color: '#f59e0b' },
+            ], `${nTercapai}/${peList.length}`, 'Tercapai')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Rincian Evaluasi &amp; Analisa Mingguan per TKU</div>
+              <div class="card-meta">Klik nama TKU untuk masuk ke Dashboard TKU • Warna s/YL mengikuti batas &lt;255 merah, &lt;260 kuning, ≥260 hijau</div>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="eval-table">
+              <thead>
+                <tr>
+                  <th>Nama TKU</th>
+                  <th class="num">Mgg Ini</th>
+                  <th class="num">Mgg Lalu</th>
+                  <th class="num">Selisih</th>
+                  <th class="num">% BB</th>
+                  <th class="num">s/YL</th>
+                  <th>Tren M1–M5</th>
+                  <th>Status &amp; Analisa Otomatis</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${peList.map(u => {
+                  const maxT = Math.max(...u.trend, 1);
+                  const diffCol = u.diff > 0 ? '#059669' : u.diff < 0 ? '#dc2626' : '#64748b';
+                  const stBg = u.status === 'tercapai' ? 'background:#d1fae5;color:#047857;' : 'background:#fef3c7;color:#b45309;';
+                  return `
+                    <tr style="cursor:pointer;" onclick="setTku(${u.idx})">
+                      <td>
+                        <div style="font-weight:800;color:#0f2f35;">${u.name}</div>
+                        <div style="font-size:10.5px;color:#5b757a;">Rayon ${u.rayon} • ${fmtPct(u.pctToDate)} Tgt</div>
+                      </td>
+                      <td class="num" style="font-weight:700;">${fmtNum(u.cur)}</td>
+                      <td class="num" style="color:#5b757a;">${fmtNum(u.prev)}</td>
+                      <td class="num" style="font-weight:800;color:${diffCol};">${fmtSigned(u.diff)} <span style="font-size:10.5px;font-weight:600;">(${fmtPct(u.pct)})</span></td>
+                      <td class="num" style="font-weight:800;color:${bbColor(u.bbPctCur)};">${fmtPct(u.bbPctCur)}</td>
+                      <td class="num"><span class="syl-pill ${sylPillClass(u.sylNow)}">${u.sylNow}</span></td>
+                      <td>
+                        <div class="spark-bars" title="${u.trend.map((x,i)=>'M'+(i+1)+': '+fmtNum(x)).join(' | ')}">
+                          ${u.trend.map((v, i) => `<div class="spark-bar" style="height:${Math.max(4, Math.round((v / maxT) * 20))}px;background:${i === 4 ? '#0ea5e9' : '#14b8a6'};"></div>`).join('')}
+                        </div>
+                      </td>
+                      <td>
+                        <span class="tag-status" style="${stBg}">${u.status === 'tercapai' ? 'Tercapai' : 'Berat'}</span>
+                        ${u.streak >= 2 ? `<span class="tag-streak">Turun ${u.streak} mgg</span>` : ''}
+                        <div style="font-size:11px;color:#4a676c;margin-top:3px;">${u.summary}</div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      attachChartTooltip('wk-combo-svg', 'wk-combo-tip', cabTrend, ['M1', 'M2', 'M3', 'M4', 'M5'], (idx, val, lbl) =>
+        `<b>${lbl} Sep 2026</b><br>Rata-rata/hr: <b>${fmtNum(val)} btl</b><br>Target/hr: ${fmtNum(targetScope)} btl`
+      );
+    }
+
+    function render() {
+      if (state.view === 'admin') renderAdmin();
+      else if (state.view === 'tku') renderTku();
+      else renderWeekly();
+    }
+
+    render();
+  </script>
+</body>
+</html>

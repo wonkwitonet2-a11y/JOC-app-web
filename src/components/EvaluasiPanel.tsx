@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, FileText, Share2, Target, TrendingUp } from 'lucide-react';
 import { AppState } from '../types';
-import { formatNumber, formatPercent, formatDiff, truncFixed } from '../services/storage';
+import { formatNumber, formatPercent, formatDiff, truncFixed, getSylStatusClass } from '../services/storage';
 import {
   buildProgressEval,
   rankOf,
@@ -225,7 +225,7 @@ export const EvaluasiPanel: React.FC<EvaluasiPanelProps> = ({ state, weeks, mode
           </td>
           <td className={`${td} text-neutral-800 dark:text-neutral-100`}>
             <span className="inline-flex items-center justify-end gap-1">
-              {x.sylNow === null ? '—' : formatNumber(x.sylNow)}
+              <span className={getSylStatusClass(x.sylNow)}>{x.sylNow === null ? '—' : formatNumber(x.sylNow)}</span>
               {syD !== null && syD !== 0 && <span className={`inline-flex items-center text-xs ${toneCls(syD > 0)}`}><Arrow v={syD} />{Math.abs(syD)}</span>}
             </span>
           </td>

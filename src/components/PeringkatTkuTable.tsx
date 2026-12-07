@@ -10,6 +10,7 @@ import {
   PeringkatHasil,
   PeringkatRow,
 } from '../services/peringkat';
+import { getSylStatusClass } from '../services/storage';
 
 interface Props {
   data: PeringkatHasil;
@@ -59,7 +60,7 @@ const Cell: React.FC<{ row: PeringkatRow; k: KategoriKey; border?: boolean }> = 
         {fmt1(c.poin)}
         {c.poin !== null && <span className="ml-1 text-xs font-normal text-neutral-700 dark:text-neutral-300">poin</span>}
       </div>
-      <div className="text-xs text-neutral-700 dark:text-neutral-300 font-medium whitespace-nowrap mt-0.5">{fmtNilai(k, c.nilai)}</div>
+      <div className={`text-xs whitespace-nowrap mt-0.5 ${k === 'syl' ? getSylStatusClass(c.nilai) : 'text-neutral-700 dark:text-neutral-300 font-medium'}`}>{fmtNilai(k, c.nilai)}</div>
     </td>
   );
 };

@@ -46,7 +46,8 @@ import {
   buildArchiveFromState,
   getArchiveGateStatus,
   saveSisaStockBackup,
-  loadSisaStockBackup
+  loadSisaStockBackup,
+  buildTodayInputsForDate
 } from './services/storage';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
@@ -487,24 +488,7 @@ export default function App() {
           }
 
           const nextPjd = pjdUpdated ? { ...prev.pjd, [prevDate]: prevPjdMap } : prev.pjd;
-          const activePjd = nextPjd?.[act.date] || {};
-          const cleanInputs: Record<number, DailySalesRecord> = {};
-          prev.tkus.forEach((_, idx) => {
-            if (activePjd[idx]) {
-              cleanInputs[idx] = { ...activePjd[idx] };
-            } else {
-              cleanInputs[idx] = {
-                v: [0, 0, 0, 0],
-                b: [0, 0, 0, 0],
-                sold: 0,
-                bb: 0,
-                pdmV: [0, 0, 0, 0],
-                pdm: 0,
-                yl: prev.tkus[idx]?.jumlahYl || 10,
-                ar: prev.tkus[idx]?.jumlahArea || 10,
-              };
-            }
-          });
+          const cleanInputs = buildTodayInputsForDate(prev.tkus, nextPjd, act.date);
           return synchronizeAppState({
             ...prev,
             activeDate: act.date,
@@ -518,6 +502,7 @@ export default function App() {
       });
     };
 
+    checkDateTransition();
     const dateTimer = setInterval(checkDateTransition, 60000);
     document.addEventListener('visibilitychange', checkDateTransition);
     window.addEventListener('focus', checkDateTransition);
@@ -630,26 +615,6 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [state.theme]);
-
-  // Sinkronkan tanggal aktif dengan kalender (tanpa cut-off).
-  // Hari ini ikut dihitung walau datanya belum disimpan; jika kalender sudah lewat bulan kerja
-  // dan belum disimpan, tanggal berhenti di tanggal terakhir bulan kerja tersebut.
-  useEffect(() => {
-    const sync = () => {
-      setRealState(prev => {
-        const act = computeActiveDate(prev.activePeriod);
-        if (prev.activeDate === act.date && prev.currentDayNum === act.day && prev.pembagiHari === act.day) return prev;
-        return { ...prev, activeDate: act.date, currentDayNum: act.day, pembagiHari: act.day, pembagiHariMode: 'tanggal' };
-      });
-    };
-    sync();
-    const timer = setInterval(sync, 60000);
-    window.addEventListener('focus', sync);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', sync);
-    };
-  }, []);
 
   // Toast Helper
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -828,24 +793,7 @@ export default function App() {
       const targetDay = newDay || act.day;
       const targetDate = `${prev.activePeriod.slice(0, 8)}${String(targetDay).padStart(2, '0')}`;
       
-      const nextTodayInputs: Record<number, DailySalesRecord> = {};
-      prev.tkus.forEach((t, idx) => {
-        const savedRec = prev.pjd[targetDate]?.[idx];
-        if (savedRec) {
-          nextTodayInputs[idx] = savedRec;
-        } else {
-          nextTodayInputs[idx] = {
-            v: [0, 0, 0, 0],
-            b: [0, 0, 0, 0],
-            sold: 0,
-            bb: 0,
-            pdmV: [0, 0, 0, 0],
-            pdm: 0,
-            yl: t.jumlahYl || 10,
-            ar: t.jumlahArea || 10,
-          };
-        }
-      });
+      const nextTodayInputs = buildTodayInputsForDate(prev.tkus, prev.pjd, targetDate);
 
       return synchronizeAppState({
         ...prev,

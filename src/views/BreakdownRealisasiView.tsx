@@ -10,6 +10,7 @@ import {
   formatDiff,
   getStatusClass,
   getBbStatusClass,
+  getSylStatusClass,
   getPembagiHari,
   getPembagiBreakdownBulanan,
   getPembagiBreakdownMingguan,
@@ -1393,7 +1394,7 @@ export const BreakdownRealisasiView: React.FC<BreakdownRealisasiViewProps> = ({
                       <td className={`${td} ${sep}`}>{formatNumber(o.absen)}</td>
                       <td className={td}>{formatNumber(o.frek)}</td>
                       <td className={`${td} ${sep}`}>{formatNumber(o.jwp)}</td>
-                      <td className={`${td} ${hue(r.kind, 'text-brand-700 dark:text-brand-300', 'text-sky-300')}`}>{o.syl === null ? '—' : formatNumber(o.syl)}</td>
+                      <td className={`${td} ${getSylStatusClass(o.syl)}`}>{o.syl === null ? '—' : formatNumber(o.syl)}</td>
                       <td className={`${td} ${sep}`}>{formatNumber(o.yl)}</td>
                       <td className={td}>{formatNumber(o.area)}</td>
                       <td className={`${td} font-semibold ${coverCls}`}>{formatPercent(o.cover)}</td>

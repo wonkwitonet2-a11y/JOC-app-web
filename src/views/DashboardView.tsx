@@ -13,6 +13,7 @@ import {
   formatDiff, 
   getStatusClass,
   getBbStatusClass,
+  getSylStatusClass,
   formatDateIndo,
   getPembagiHari,
   getAutoSalesDay,
@@ -726,7 +727,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* 2.4 s/YL */}
             <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200/60 dark:border-neutral-800 flex flex-col justify-between min-w-0 h-full overflow-hidden">
               <span className="text-xs leading-tight font-sans text-neutral-700 dark:text-neutral-300 font-semibold block mb-1 break-words">s/YL</span>
-              <span className="text-sm md:text-base leading-tight break-words font-semibold text-brand-600 dark:text-brand-400">
+              <span className={`text-sm md:text-base leading-tight break-words font-semibold ${getSylStatusClass(sylVal)}`}>
                 {sylVal > 0 ? formatNumber(sylVal) : '—'} <span className="text-xs font-normal text-neutral-600 dark:text-neutral-300 font-sans">btl</span>
               </span>
             </div>
@@ -1172,7 +1173,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <td className="py-3 px-3 text-right">{row.yl}</td>
                       <td className={`py-3 px-3 text-right font-bold ${row.cover >= 1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>{formatPercent(row.cover)}<div className="whitespace-nowrap text-xs text-neutral-700 dark:text-neutral-300 font-normal">{fmtPoin(row.skor.kategori.area.poin)} poin</div></td>
                       <td className={`py-3 px-3 text-right text-sky-600 dark:text-sky-400 ${bd}`}>{formatNumber(row.jwp)}</td>
-                      <td className="py-3 px-3 text-right font-bold text-brand-600 dark:text-brand-400">{row.s_yl > 0 ? formatNumber(row.s_yl) : '—'}<div className="whitespace-nowrap text-xs text-neutral-700 dark:text-neutral-300 font-normal">{fmtPoin(row.skor.kategori.syl.poin)} poin</div></td>
+                      <td className={`py-3 px-3 text-right font-bold ${getSylStatusClass(row.s_yl)}`}>{row.s_yl > 0 ? formatNumber(row.s_yl) : '—'}<div className="whitespace-nowrap text-xs text-neutral-700 dark:text-neutral-300 font-normal">{fmtPoin(row.skor.kategori.syl.poin)} poin</div></td>
                       <td className={`py-3 px-3 text-right ${bd}`}>{row.frk > 0 ? <span className="font-bold text-red-600 dark:text-red-400">{row.frk}</span> : <span className="text-neutral-600 dark:text-neutral-300">0</span>}<div className="whitespace-nowrap text-xs text-neutral-700 dark:text-neutral-300 font-normal">{row.skor.kategori.ewp.nilai !== null ? `${row.skor.kategori.ewp.nilai.toFixed(2).replace('.', ',')}% · ` : ''}{fmtPoin(row.skor.kategori.ewp.poin)} poin</div></td>
                       <td className={`py-3 px-3 text-right text-red-600 dark:text-red-400 ${bd}`}>{row.l250}</td>
                       <td className="py-3 px-3 text-right font-semibold text-red-600 dark:text-red-400">{formatPercent(row.pctL250)}<div className="whitespace-nowrap text-xs text-neutral-700 dark:text-neutral-300 font-normal">{fmtPoin(row.skor.kategori.yl250.poin)} poin</div></td>
@@ -1191,7 +1192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <td className="py-3 px-3 text-right">{tYl}</td>
                     <td className="py-3 px-3 text-right">{formatPercent(tArea > 0 ? tYl / tArea : 0)}</td>
                     <td className={`py-3 px-3 text-right text-sky-600 dark:text-sky-400 ${bd}`}>{formatNumber(tJwp)}</td>
-                    <td className="py-3 px-3 text-right text-brand-600 dark:text-brand-400">{tJwp > 0 ? formatNumber(Math.floor(tAkm / tJwp)) : '—'}</td>
+                    <td className={`py-3 px-3 text-right ${getSylStatusClass(tJwp > 0 ? Math.floor(tAkm / tJwp) : 0)}`}>{tJwp > 0 ? formatNumber(Math.floor(tAkm / tJwp)) : '—'}</td>
                     <td className={`py-3 px-3 text-right ${bd}`}>{sum(r => r.frk)}</td>
                     <td className={`py-3 px-3 text-right text-red-600 dark:text-red-400 ${bd}`}>{tL250}</td>
                     <td className="py-3 px-3 text-right text-red-600 dark:text-red-400">{formatPercent(tYl > 0 ? tL250 / tYl : 0)}</td>

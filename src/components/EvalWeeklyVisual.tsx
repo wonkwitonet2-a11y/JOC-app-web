@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 import { EvalUnit, ProgressEval, STATUS_LABEL } from '../services/progressEval';
 import { VARIANTS } from '../types';
-import { formatNumber, formatPercent } from '../services/storage';
+import { formatNumber, formatPercent, getSylStatusClass } from '../services/storage';
 import { ArsipLineChart, makeAxis } from './ArsipYearCharts';
 
 interface Props {
@@ -116,7 +116,7 @@ const DonutCapaian: React.FC<{ head: EvalUnit }> = ({ head }) => {
 const KpiTiles: React.FC<{ head: EvalUnit }> = ({ head }) => {
   const w = head.week;
   const f1 = (x: number) => x.toFixed(1).replace('.', ',');
-  const tiles: { label: string; now: string; d: number | null; dText: string; goodWhenUp: boolean }[] = [
+  const tiles: { label: string; now: string; nowCls?: string; d: number | null; dText: string; goodWhenUp: boolean }[] = [
     {
       label: '% BB',
       now: w.bbPctCur === null ? '—' : formatPercent(w.bbPctCur),
@@ -134,6 +134,7 @@ const KpiTiles: React.FC<{ head: EvalUnit }> = ({ head }) => {
     {
       label: 's/YL',
       now: w.sylNow === null ? '—' : formatNumber(w.sylNow),
+      nowCls: getSylStatusClass(w.sylNow),
       d: w.sylNow !== null && w.sylPrev !== null ? w.sylNow - w.sylPrev : null,
       dText: w.sylNow !== null && w.sylPrev !== null ? formatNumber(Math.abs(w.sylNow - w.sylPrev)) : '',
       goodWhenUp: true,
@@ -159,7 +160,7 @@ const KpiTiles: React.FC<{ head: EvalUnit }> = ({ head }) => {
           return (
             <div key={t.label} className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/60 dark:bg-neutral-800/30">
               <div className="text-xs font-semibold text-neutral-500">{t.label}</div>
-              <div className="text-xl font-bold font-mono text-neutral-900 dark:text-neutral-100 leading-tight">{t.now}</div>
+              <div className={`text-xl font-bold font-mono leading-tight ${t.nowCls || 'text-neutral-900 dark:text-neutral-100'}`}>{t.now}</div>
               <span className={`mt-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-xs font-bold ${col}`}>
                 {flat ? '● tetap' : (<><Icon className="w-3 h-3" strokeWidth={3} />{t.dText}</>)}
               </span>

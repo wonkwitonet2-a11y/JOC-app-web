@@ -255,27 +255,12 @@ function cyrb53(str: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + str.length;
 }
 
-// Catatan harian kosong (semua nol) yang dibuat otomatis saat ganti hari bukan data baru,
-// jadi tidak boleh membuat HP dianggap "punya perubahan belum terkirim".
-const isBlankDaily = (r: any): boolean => {
-  if (!r || typeof r !== 'object') return true;
-  const zeros = (a: any) => !Array.isArray(a) || a.every((x: any) => !Number(x));
-  return zeros(r.v) && zeros(r.b) && zeros(r.pdmV) &&
-    !Number(r.sold) && !Number(r.bb) && !Number(r.pdm) &&
-    !Number(r.absen) && !Number(r.frek) && !Number(r.l250) && !Number(r.l300) && !Number(r.jwpCustom) &&
-    !Number(r.sTku) && !r.areaText;
-};
-
+// todayInputs adalah tampilan sementara yang diturunkan dari pjd[activeDate], sehingga tidak ikut hash sinkronisasi.
 export function computeSyncHash(state: AppState): string {
   const rest: Record<string, unknown> = { ...(state as unknown as Record<string, unknown>) };
   VOLATILE_KEYS.forEach(k => { delete rest[k]; });
   delete rest.supabaseConfig;
-  const ti = rest.todayInputs as Record<string, any> | undefined;
-  if (ti && typeof ti === 'object') {
-    const filled: Record<string, any> = {};
-    Object.keys(ti).forEach(k => { if (!isBlankDaily(ti[k])) filled[k] = ti[k]; });
-    rest.todayInputs = filled;
-  }
+  delete rest.todayInputs;
   return cyrb53(JSON.stringify(rest));
 }
 
@@ -355,6 +340,7 @@ export function sanitizeStateForCloud(state: AppState): Partial<AppState> {
   const clean: Record<string, unknown> = { ...(state as unknown as Record<string, unknown>) };
   VOLATILE_KEYS.forEach(k => { delete clean[k]; });
   delete clean.supabaseConfig; // Kredensial rahasia tidak disimpan di database cloud
+  clean.todayInputs = {}; // Jangan simpan todayInputs tanpa tanggal ke cloud agar transaksi kemarin tidak bocor ke hari baru
 
   if (clean.archives && typeof clean.archives === 'object') {
     const userArchives: Record<string, unknown> = {};
@@ -429,6 +415,35 @@ export function hasUnsyncedChanges(state: AppState): boolean {
 }
 
 /**
+ * Bangun todayInputs murni dari pjd[dateStr] (atau 0 semua jika belum ada transaksi pada tanggal tersebut).
+ */
+export function buildTodayInputsForDate(
+  tkus: TkuItem[],
+  pjd: AppState['pjd'] | undefined,
+  dateStr: string
+): Record<number, DailySalesRecord> {
+  const activePjd = pjd?.[dateStr] || {};
+  const out: Record<number, DailySalesRecord> = {};
+  (tkus || []).forEach((t, idx) => {
+    if (activePjd[idx]) {
+      out[idx] = { ...activePjd[idx] };
+    } else {
+      out[idx] = {
+        v: [0, 0, 0, 0],
+        b: [0, 0, 0, 0],
+        sold: 0,
+        bb: 0,
+        pdmV: [0, 0, 0, 0],
+        pdm: 0,
+        yl: t?.jumlahYl || 10,
+        ar: t?.jumlahArea || 10,
+      };
+    }
+  });
+  return out;
+}
+
+/**
  * Terapkan hasil gabungan (bagian yang disinkronkan) ke state lokal.
  * Arsip bawaan 2025/2026-08 tidak ikut cloud, jadi dipertahankan dari lokal.
  */
@@ -440,6 +455,7 @@ export function applySyncable(state: AppState, s: Syncable): AppState {
   });
   // JANGAN pernah buang arsip yang sudah ada di lokal state: gabungkan arsip lokal dengan hasil sinkronisasi
   next.archives = { ...(state.archives || {}), ...(s.archives || {}) };
+  next.todayInputs = buildTodayInputsForDate(next.tkus, next.pjd, next.activeDate);
   return synchronizeAppState(next as AppState);
 }
 
@@ -601,9 +617,16 @@ export async function loadStateFromSupabase(
     let merged = applySyncable(followPeriod ? { ...local, activePeriod: `${remotePeriodKey}-01` } : local, mergedSync);
     if (followPeriod) merged = followCloudPeriod(merged, remotePeriodKey);
 
-    // Tanggal aktif harus mengikuti bulan kerja yang tersimpan di cloud jika beda
+    // Tanggal aktif harus mengikuti bulan kerja yang tersimpan di cloud jika beda,
+    // dan todayInputs wajib diselaraskan ulang ke tanggal aktif tersebut.
     const remoteAct = computeActiveDate(merged.activePeriod);
-    merged = { ...merged, activeDate: remoteAct.date, currentDayNum: remoteAct.day, pembagiHari: remoteAct.day };
+    merged = synchronizeAppState({
+      ...merged,
+      activeDate: remoteAct.date,
+      currentDayNum: remoteAct.day,
+      pembagiHari: remoteAct.day,
+      todayInputs: buildTodayInputsForDate(merged.tkus, merged.pjd, remoteAct.date)
+    });
 
     // Masih ada perubahan lokal yang belum ada di cloud? Tandai "belum tersinkron" supaya terkirim.
     const hasLocalOnly = known ? !localClean : !deepEq(r.merged, remoteSync);
@@ -669,6 +692,13 @@ export async function saveStateToSupabase(
             : r.merged;
           working = applySyncable(followPeriod ? { ...state, activePeriod: `${remotePeriodKey}-01` } : state, mergedSync);
           if (followPeriod) working = followCloudPeriod(working, remotePeriodKey);
+          const workingAct = computeActiveDate(working.activePeriod);
+          working = synchronizeAppState({
+            ...working,
+            activeDate: workingAct.date,
+            currentDayNum: workingAct.day,
+            todayInputs: buildTodayInputsForDate(working.tkus, working.pjd, workingAct.date)
+          });
         }
       }
 
@@ -849,6 +879,26 @@ export const getBbStatusClass = (pct: number | null | undefined): string => {
     return 'text-amber-600 dark:text-amber-400 font-bold';
   } else {
     return 'text-red-600 dark:text-red-400 font-bold';
+  }
+};
+
+/**
+ * Pewarnaan standar untuk s/YL (penjualan per YL):
+ * - < 255   : Merah (red)
+ * - < 260   : Kuning / Amber (255..259)
+ * - >= 260  : Hijau (emerald)
+ */
+export const getSylStatusClass = (syl: number | null | undefined, onDark = false): string => {
+  if (syl === null || syl === undefined || !isFinite(syl) || isNaN(syl) || syl <= 0) {
+    return onDark ? 'text-neutral-400' : 'text-neutral-500';
+  }
+  const v = Math.floor(syl + 1e-9);
+  if (v < 255) {
+    return onDark ? 'text-red-400 font-bold' : 'text-red-600 dark:text-red-400 font-bold';
+  } else if (v < 260) {
+    return onDark ? 'text-amber-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-bold';
+  } else {
+    return onDark ? 'text-emerald-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-bold';
   }
 };
 
@@ -1382,7 +1432,8 @@ export function switchWorkingPeriod(state: AppState, newKey: string): AppState {
     pembagiHariMode: 'tanggal',
     pembagiBreakdown: act.day,
     pembagiKhususTku: {},
-    pembagiKhususBreakdownTku: {}
+    pembagiKhususBreakdownTku: {},
+    todayInputs: buildTodayInputsForDate(applied.tkus, applied.pjd, act.date)
   });
 }
 
@@ -1469,22 +1520,7 @@ export function followCloudPeriod(state: AppState, remoteKey: string): AppState 
   if (!isValidPeriodKey(remoteKey)) return state;
   const period = `${remoteKey}-01`;
   const act = computeActiveDate(period);
-  const pjdAct = state.pjd?.[act.date] || {};
-  const todayInputs: Record<number, DailySalesRecord> = {};
-  (state.tkus || []).forEach((t, idx) => {
-    todayInputs[idx] = pjdAct[idx]
-      ? { ...pjdAct[idx] }
-      : {
-          v: [0, 0, 0, 0],
-          b: [0, 0, 0, 0],
-          sold: 0,
-          bb: 0,
-          pdmV: [0, 0, 0, 0],
-          pdm: 0,
-          yl: t.jumlahYl || 10,
-          ar: t.jumlahArea || 10
-        };
-  });
+  const todayInputs = buildTodayInputsForDate(state.tkus || [], state.pjd, act.date);
   return synchronizeAppState({
     ...state,
     activePeriod: period,
@@ -1945,7 +1981,8 @@ export function loadAppState(): AppState {
         Object.keys(parsed.archives || {}).forEach(k => {
           if (!INITIAL_ARCHIVES[k]) userArchives[k] = parsed.archives[k];
         });
-        return {
+        const mergedPjd = { ...defaultState.pjd, ...(parsed.pjd || {}) };
+        return synchronizeAppState({
           ...defaultState,
           supabaseConfig: finalCfg,
           role: activeSession ? activeSession.role : null,
@@ -1954,7 +1991,7 @@ export function loadAppState(): AppState {
           monthStore: carriedStore,
           weeklyNotes: { ...(parsed.weeklyNotes || {}) },
           weeklyReplies: { ...(parsed.weeklyReplies || {}) },
-          pjd: { ...defaultState.pjd, ...(parsed.pjd || {}) },
+          pjd: mergedPjd,
           hjd: { ...(defaultState.hjd || {}), ...(parsed.hjd || {}) },
           sisaStock: userStock,
           breakdown: parsed.breakdown || defaultState.breakdown,
@@ -1962,9 +1999,9 @@ export function loadAppState(): AppState {
           targetBulanLalu: parsed.targetBulanLalu || defaultState.targetBulanLalu,
           targetTahunLalu: parsed.targetTahunLalu || defaultState.targetTahunLalu,
           targetPerVariant: parsed.targetPerVariant || defaultState.targetPerVariant,
-          todayInputs: parsed.todayInputs || defaultState.todayInputs,
+          todayInputs: buildTodayInputsForDate(defaultState.tkus, mergedPjd, defaultState.activeDate),
           archives: { ...defaultState.archives, ...userArchives }
-        };
+        });
       }
 
       const merged: AppState = { ...defaultState, ...parsed, sisaStock: userStock };
@@ -2008,25 +2045,7 @@ export function loadAppState(): AppState {
       // Sinkronisasi todayInputs murni terhadap tanggal aktif (act.date).
       // Jika pada tanggal aktif sudah ada data tersimpan di pjd, pakai data tersebut.
       // Jika belum ada data di pjd untuk tanggal aktif, setel seluruh kolom ke 0 (bukan membawa data hari kemarin/lalu).
-      const activePjd = merged.pjd?.[act.date] || {};
-      const syncedTodayInputs: Record<number, DailySalesRecord> = {};
-      merged.tkus.forEach((_, idx) => {
-        if (activePjd[idx]) {
-          syncedTodayInputs[idx] = { ...activePjd[idx] };
-        } else {
-          syncedTodayInputs[idx] = {
-            v: [0, 0, 0, 0],
-            b: [0, 0, 0, 0],
-            sold: 0,
-            bb: 0,
-            pdmV: [0, 0, 0, 0],
-            pdm: 0,
-            yl: merged.tkus[idx]?.jumlahYl || 10,
-            ar: merged.tkus[idx]?.jumlahArea || 10,
-          };
-        }
-      });
-      merged.todayInputs = syncedTodayInputs;
+      merged.todayInputs = buildTodayInputsForDate(merged.tkus, merged.pjd, act.date);
 
       // Cut-off sudah dihapus: buang sisa pengaturan lama dari data tersimpan
       delete (merged as unknown as Record<string, unknown>).cutoffHari;

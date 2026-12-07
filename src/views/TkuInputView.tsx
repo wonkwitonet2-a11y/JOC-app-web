@@ -43,6 +43,7 @@ import {
   formatDiff, 
   getStatusClass, 
   getBbStatusClass, 
+  getSylStatusClass,
   formatDateIndo,
   getPembagiKhususTku,
   getJwpAsOf,
@@ -2421,7 +2422,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                       </td>
 
                       {/* s/YL */}
-                      <td className="py-2 px-2.5 text-right font-bold text-brand-600">
+                      <td className={`py-2 px-2.5 text-right font-bold ${isPast && opsD.sylDay !== null ? getSylStatusClass(opsD.sylDay) : 'text-neutral-400'}`}>
                         {isPast && opsD.sylDay !== null ? formatNumber(opsD.sylDay) : '—'}
                       </td>
 
@@ -2533,7 +2534,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                   <td className="py-3 px-1.5 text-right border-l border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400">{akmOps.akmAbsen}</td>
                   <td className="py-3 px-1.5 text-right text-neutral-600 dark:text-neutral-400">{akmOps.akmFrek}</td>
                   <td className="py-3 px-2 text-right text-sky-600 border-l border-neutral-200 dark:border-neutral-700">{formatNumber(tkuOps.jwp)}</td>
-                  <td className="py-3 px-2.5 text-right text-brand-600 font-bold">{tkuOps.syl !== null ? formatNumber(tkuOps.syl) : '—'}</td>
+                  <td className={`py-3 px-2.5 text-right font-bold ${getSylStatusClass(tkuOps.syl)}`}>{tkuOps.syl !== null ? formatNumber(tkuOps.syl) : '—'}</td>
                   <td className="py-3 px-2 text-right text-red-600 border-l border-neutral-200 dark:border-neutral-700 font-bold">{tku.l250 ?? l250 ?? 0}</td>
                   <td className="py-3 px-2 text-right text-amber-600 font-bold">{tku.l300 ?? l300 ?? 0}</td>
                   <td className="py-3 px-2.5 text-center border-l border-neutral-200 dark:border-neutral-700 text-xs text-neutral-400 font-sans font-normal">
@@ -2899,7 +2900,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
               </div>
               <div className="p-3.5 bg-white/90 dark:bg-neutral-800/90 rounded-2xl border border-brand-100/80 dark:border-neutral-700/80 shadow-2xs flex flex-col justify-between min-w-0 h-full overflow-hidden col-span-2 @2xl:col-span-3 @4xl:col-span-1">
                 <span className="text-xs leading-tight font-sans text-neutral-500 block mb-1 truncate">s/YL</span>
-                <span className="text-base font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                <span className={`text-base font-bold truncate ${getSylStatusClass(syl)}`}>
                   {syl ? formatNumber(syl) : '—'}
                 </span>
               </div>
@@ -3505,7 +3506,7 @@ export const TkuInputView: React.FC<TkuInputViewProps> = ({
                 {/* 2.4 s/YL */}
                 <div className="p-3.5 rounded-2xl bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200/60 dark:border-neutral-800 flex flex-col justify-between min-w-0 h-full overflow-hidden">
                   <span className="text-xs leading-tight font-sans text-neutral-700 dark:text-neutral-300 font-semibold block mb-1 break-words">s/YL</span>
-                  <span className="text-sm md:text-base leading-tight break-words font-semibold text-brand-600 dark:text-brand-400">
+                  <span className={`text-sm md:text-base leading-tight break-words font-semibold ${getSylStatusClass(syl !== null ? syl : (effectiveJwp > 0 ? (tkuAkmTotal / effectiveJwp) : 0))}`}>
                     {formatNumber(syl !== null ? syl : (effectiveJwp > 0 ? (tkuAkmTotal / effectiveJwp) : 0))} <span className="text-xs font-normal text-neutral-600 dark:text-neutral-300 font-sans">btl</span>
                   </span>
                 </div>

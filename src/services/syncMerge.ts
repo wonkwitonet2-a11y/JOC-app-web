@@ -16,7 +16,6 @@
 export const SYNC_KEYS = [
   'pjd',
   'hjd',
-  'todayInputs',
   'sisaStock',
   'breakdown',
   'breakdownPerVariant',
@@ -38,7 +37,6 @@ export type Syncable = Partial<Record<SyncKey, any>>;
 const DEPTH: Record<Exclude<SyncKey, 'tkus'>, number> = {
   pjd: 2,
   hjd: 2, // tanggal -> TKU -> satu catatan operasional utuh
-  todayInputs: 1,
   sisaStock: 1, // tku.id -> satu rekaman utuh (diperbarui sebagai satu kesatuan)
   breakdown: 1,
   breakdownPerVariant: 2,
@@ -313,21 +311,6 @@ function runMerge(base: Syncable | null, local: Syncable, remote: Syncable, nb: 
         }
       });
       out.pjd = mergedPjd;
-      return;
-    }
-
-    if (key === 'todayInputs') {
-      const lt = (local.todayInputs || {}) as Record<string, any>;
-      const rt = (remote.todayInputs || {}) as Record<string, any>;
-      const bt = (!nb && base && base.todayInputs ? base.todayInputs : {}) as Record<string, any>;
-      const allTkuKeys = new Set<string>([...Object.keys(lt), ...Object.keys(rt)]);
-      const mergedInputs: Record<string, any> = Array.isArray(lt) || Array.isArray(rt) ? [] : {};
-
-      allTkuKeys.forEach(tkuKey => {
-        const mRec = mergeDailyRecord(bt[tkuKey], lt[tkuKey], rt[tkuKey], nb, stats);
-        if (mRec !== undefined) mergedInputs[tkuKey] = mRec;
-      });
-      out.todayInputs = mergedInputs;
       return;
     }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { EvaluasiRow } from '../services/evaluasi';
-import { formatNumber, formatPercent, getStatusClass, getBbStatusClass } from '../services/storage';
+import { formatNumber, formatPercent, getStatusClass, getBbStatusClass, getSylStatusClass } from '../services/storage';
 import { VARIANTS } from '../types';
 import { ArrowRightLeft } from 'lucide-react';
 import { buildBestLookup, BEST_CELL_CLASS, BestKey } from '../services/evalBest';
@@ -114,7 +114,7 @@ export const EvalFullTable: React.FC<EvalFullTableProps> = ({
 
         {/* JWP & s/YL */}
         <td className={`${tdCls} text-sky-600 dark:text-sky-400 border-l border-neutral-200 dark:border-neutral-700`}>{formatNumber(r.jwp)}</td>
-        <td className={`${tdCls} font-bold text-brand-600 dark:text-brand-400${b('syl')}`}>{formatNumber(r.syl)}</td>
+        <td className={`${tdCls} font-bold ${getSylStatusClass(r.syl)}${b('syl')}`}>{formatNumber(r.syl)}</td>
 
         {/* Absen & Frek */}
         <td className={`${tdCls} border-l border-neutral-200 dark:border-neutral-700 text-center${b('absen')}`}>

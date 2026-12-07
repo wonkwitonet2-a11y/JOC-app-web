@@ -25,7 +25,7 @@ import {
 import { AppState, ArchiveRecord, ArchiveRow, VARIANTS } from '../types';
 import { ArsipLineChart } from '../components/ArsipYearCharts';
 import { ArsipCatatanMingguan } from '../components/ArsipCatatanMingguan';
-import { formatNumber, round2, formatPercent, getPeriodInfo, getBbStatusClass, formatDiff } from '../services/storage';
+import { formatNumber, round2, formatPercent, getPeriodInfo, getBbStatusClass, getSylStatusClass, formatDiff } from '../services/storage';
 import { INITIAL_ARCHIVES } from '../data/initialData';
 
 // 'Jember' (arsip lama) dan 'JEMBER 1' (data aktif) adalah unit yang sama
@@ -939,7 +939,7 @@ export const ArsipView: React.FC<ArsipViewProps> = ({
                   <span className="font-semibold">s/YL Tahunan</span>
                   <Users className="w-4 h-4 text-emerald-500 shrink-0" />
                 </div>
-                <div className="text-lg sm:text-xl xl:text-2xl font-extrabold text-neutral-900 dark:text-neutral-100 font-mono leading-tight">
+                <div className={`text-lg sm:text-xl xl:text-2xl font-extrabold font-mono leading-tight ${getSylStatusClass(ytdStats.syl)}`}>
                   {ytdStats.syl !== null ? formatNumber(ytdStats.syl) : '—'} <span className="text-xs font-semibold text-neutral-500">btl/YL</span>
                 </div>
                 <div className="text-xs font-mono text-neutral-700 dark:text-neutral-300 mt-1">
@@ -1478,7 +1478,7 @@ export const ArsipView: React.FC<ArsipViewProps> = ({
                         <td className="py-3 px-3 text-right text-neutral-700 dark:text-neutral-300">
                           {editAbsen ? opsInput(idx, 'jwp', 'w-20') : (row.akmJwp !== undefined ? formatNumber(row.akmJwp) : '—')}
                         </td>
-                        <td className="py-3 px-3 text-right font-bold text-neutral-900 dark:text-neutral-100">
+                        <td className={`py-3 px-3 text-right font-bold ${getSylStatusClass(editAbsen ? opsCalc(idx, row.total).syl : row.sYl)}`}>
                           {editAbsen ? opsCalc(idx, row.total).syl : (row.sYl !== undefined ? row.sYl : '—')}
                         </td>
                         <td className="py-3 px-3 text-right text-neutral-700 dark:text-neutral-300">
@@ -1545,7 +1545,7 @@ export const ArsipView: React.FC<ArsipViewProps> = ({
                       <td className="py-3.5 px-3 text-right text-brand-700 dark:text-brand-400 font-bold">
                         {formatNumber(activeStats.totalJwp)}
                       </td>
-                      <td className="py-3.5 px-3 text-right font-extrabold text-brand-700 dark:text-brand-400">
+                      <td className={`py-3.5 px-3 text-right font-extrabold ${getSylStatusClass(activeStats.avgSyl)}`}>
                         {activeStats.avgSyl}
                       </td>
                       <td className="py-3.5 px-3 text-right text-brand-700 dark:text-brand-400 font-bold">
@@ -1624,7 +1624,7 @@ export const ArsipView: React.FC<ArsipViewProps> = ({
                         <td className="py-2.5 px-2 text-right">{row.akmBb ? formatNumber(row.akmBb) : '—'}</td>
                         <td className={`py-2.5 px-2 text-right ${getBbStatusClass(row.akmBbPct)}`}>{row.akmBbPct ? formatPercent(row.akmBbPct) : '—'}</td>
                         <td className="py-2.5 px-2 text-right">{row.akmJwp ? formatNumber(row.akmJwp) : '—'}</td>
-                        <td className="py-2.5 px-2 text-right font-bold">{row.sYl !== undefined ? row.sYl : '—'}</td>
+                        <td className={`py-2.5 px-2 text-right font-bold ${getSylStatusClass(row.sYl)}`}>{row.sYl !== undefined ? row.sYl : '—'}</td>
                         <td className="py-2.5 px-2 text-right text-red-600">{row.absenYl !== undefined ? row.absenYl : '—'}</td>
                         <td className="py-2.5 px-2 text-right text-red-600">{row.frekuensiAbsen !== undefined ? row.frekuensiAbsen : '—'}</td>
                         <td className="py-2.5 px-2 text-right">{row.jumlahArea !== undefined ? row.jumlahArea : '—'}</td>
@@ -1654,7 +1654,7 @@ export const ArsipView: React.FC<ArsipViewProps> = ({
                       <td className="py-3 px-2 text-right text-brand-700 dark:text-brand-400">{formatNumber(activeStats.totalBb)}</td>
                       <td className={`py-3 px-2 text-right ${getBbStatusClass(activeStats.bbPct)}`}>{formatPercent(activeStats.bbPct)}</td>
                       <td className="py-3 px-2 text-right text-brand-700 dark:text-brand-400">{formatNumber(activeStats.totalJwp)}</td>
-                      <td className="py-3 px-2 text-right font-extrabold text-brand-700 dark:text-brand-400">{activeStats.avgSyl}</td>
+                      <td className={`py-3 px-2 text-right font-extrabold ${getSylStatusClass(activeStats.avgSyl)}`}>{activeStats.avgSyl}</td>
                       <td className="py-3 px-2 text-right text-brand-700 dark:text-brand-400">{activeStats.totalAbsen}</td>
                       <td className="py-3 px-2 text-right text-brand-700 dark:text-brand-400">{activeStats.totalFrek}</td>
                       <td className="py-3 px-2 text-right text-brand-700 dark:text-brand-400">{activeStats.totalArea}</td>

@@ -133,3 +133,14 @@ test('arsip: catatan digabung sehingga tidak hilang saat salah satu sisi diperba
   assert.ok(res.merged.archives['2026-09'].catatan?.n['2026-W36-0'], 'catatan hilang saat sync');
 });
 
+test('todayInputs tidak ikut digabung lewat syncMerge agar transaksi kemarin tidak bocor ke hari baru', () => {
+  const staleInput = { ...rec(50), u: 9999999999999 };
+  const res: any = mergeSyncable(
+    null,
+    { pjd: {}, todayInputs: { 0: rec(0) } } as any,
+    { pjd: { '2026-10-04': { 0: rec(50) } }, todayInputs: { 0: staleInput } } as any
+  );
+  assert.equal(res.merged.todayInputs, undefined, 'todayInputs seharusnya tidak ikut sinkronisasi');
+  assert.equal(res.merged.pjd['2026-10-04'][0].sold, 50);
+});
+

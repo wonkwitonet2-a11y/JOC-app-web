@@ -25,7 +25,7 @@ import { EvalFullTable } from '../components/EvalFullTable';
 import { EvalMiniTable } from '../components/EvalMiniTable';
 import { EvaluasiPanel } from '../components/EvaluasiPanel';
 import { RekapMingguanChart } from '../components/RekapMingguanChart';
-import { formatNumber, formatPercent, getPeriodInfo, getPembagiHari, getBbStatusClass, getWeeksOfMonth } from '../services/storage';
+import { formatNumber, formatPercent, getPeriodInfo, getPembagiHari, getBbStatusClass, getSylStatusClass, getWeeksOfMonth } from '../services/storage';
 
 interface EvaluasiViewProps {
   state: AppState;
@@ -137,8 +137,8 @@ const RingkasanPrestasiPanel: React.FC<RingkasanPrestasiPanelProps> = ({
       shortNames: formatShortNames(highlights.topSyl.names, highlights.topSyl.name),
       value: formatNumber(highlights.topSyl.val),
       icon: Flame,
-      iconColor: 'text-brand-600 dark:text-brand-400',
-      valColor: 'text-brand-600 dark:text-brand-400',
+      iconColor: getSylStatusClass(highlights.topSyl.val),
+      valColor: getSylStatusClass(highlights.topSyl.val),
     },
     {
       id: 'presensi',
